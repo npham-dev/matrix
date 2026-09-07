@@ -29,7 +29,9 @@ createRoot(document.getElementById("root")!).render(
       <Toaster>
         <View className="relative mx-auto min-h-screen w-full max-w-md p-2">
           <View className="flex-1 overflow-x-hidden overflow-y-auto">
-            <RouterProvider router={router} />
+            <View>
+              <RouterProvider router={router} />
+            </View>
           </View>
           <Connected />
         </View>
