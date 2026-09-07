@@ -1,0 +1,30 @@
+import { IconButton, View } from "@koide-labs/ui";
+import { Link, useLocation } from "react-router";
+
+export function AppShell(
+  props: React.PropsWithChildren<{
+    actions?: React.ReactNode;
+  }>,
+) {
+  const location = useLocation();
+  const isSettings = location.pathname === "/settings";
+
+  return (
+    <View className="gap-2">
+      <View render={<header />} className="flex-row justify-between">
+        {isSettings ? (
+          <>
+            <IconButton alt="Back Home" icon="arrow-left-line" render={<Link to="/" />} />
+            <View className="flex-row gap-2">{props.actions}</View>
+          </>
+        ) : (
+          <>
+            <View className="flex-row gap-2">{props.actions}</View>
+            <IconButton alt="Settings" icon="settings-2-line" render={<Link to="/settings" />} />
+          </>
+        )}
+      </View>
+      <View>{props.children}</View>
+    </View>
+  );
+}

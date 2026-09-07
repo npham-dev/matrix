@@ -9,6 +9,7 @@ import { Connected } from "./components/connected.tsx";
 import { hydrateStateMiddleware } from "./lib/state.ts";
 import { Cards, loader as cardsLoader } from "./pages/cards.tsx";
 import { Onboarding } from "./pages/onboarding.tsx";
+import { Settings } from "./pages/settings.tsx";
 
 const router = createHashRouter([
   {
@@ -19,6 +20,11 @@ const router = createHashRouter([
   {
     path: "/onboarding",
     Component: Onboarding,
+    loader: hydrateStateMiddleware(() => {}),
+  },
+  {
+    path: "/settings",
+    Component: Settings,
     loader: hydrateStateMiddleware(() => {}),
   },
 ]);
