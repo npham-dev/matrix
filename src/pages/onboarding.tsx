@@ -1,7 +1,7 @@
 import { Text, Heading, View, Input, Button } from "@koide-labs/ui";
 import { useNavigate } from "react-router";
 
-import { state } from "../components/state";
+import { state } from "../lib/state";
 
 export function Onboarding() {
   const navigate = useNavigate();

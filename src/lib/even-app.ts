@@ -8,36 +8,25 @@ import {
 } from "@evenrealities/even_hub_sdk";
 import { subscribe } from "valtio";
 
+import { debounce } from "./debounced";
 import { state, type State } from "./state";
-
-const STATE_KEY = "state" as const;
-
-const noop = () => {};
-
-type EvenAppArgs = {
-  onError?: (error: Error) => void;
-};
 
 export class EvenApp {
   private bridge: EvenAppBridge | null = null;
-  private initialized = false;
   private unsubscribe: Function[] = [];
 
-  readonly onError: NonNullable<EvenAppArgs["onError"]>;
-
-  constructor({ onError = noop }: EvenAppArgs = {}) {
-    this.onError = onError;
-  }
+  static SETTINGS_KEY = "settings";
 
   /**
-   * Setup even app
+   * Ensure that the Even bridge exists
+   * Use before each loader
    */
   @exitIfLoading
-  @broadcastOnError
   async init() {
-    if (this.initialized) {
+    if (this.bridge) {
       return new Error("Even app is already initialized.");
     }
+
     const bridge = await waitForEvenAppBridge();
     this.bridge = bridge;
 
@@ -63,13 +52,24 @@ export class EvenApp {
       }),
     );
 
-    this.initialized = result === 0;
-    if (!this.initialized) {
+    if (result !== 0) {
+      this.bridge = null;
       return new Error("Even app failed to initialize container.");
     }
 
+    this.handleEvents();
+    this.hydrateSettings();
+
+    return null;
+  }
+
+  private handleEvents() {
+    if (!this.bridge) {
+      return;
+    }
+
     this.unsubscribe.push(
-      bridge.onEvenHubEvent((event) => {
+      this.bridge.onEvenHubEvent((event) => {
         const sysType = eventTypeOf(event.sysEvent);
         const textType = eventTypeOf(event.textEvent);
 
@@ -81,14 +81,16 @@ export class EvenApp {
           sysType === OsEventTypeList.SYSTEM_EXIT_EVENT ||
           sysType === OsEventTypeList.ABNORMAL_EXIT_EVENT ||
           // we only listen for container id of 1 (for now)
-          event.textEvent?.containerID !== 1
+          event.textEvent?.containerID !== 1 ||
+          // you must have a bridge to communicate
+          !this.bridge
         ) {
           this.dispose();
         } else if (
           sysType === OsEventTypeList.CLICK_EVENT ||
           textType === OsEventTypeList.CLICK_EVENT
         ) {
-          bridge.textContainerUpgrade(
+          this.bridge.textContainerUpgrade(
             new TextContainerUpgrade({
               containerID: 1,
               containerName: "main",
@@ -98,30 +100,35 @@ export class EvenApp {
         }
       }),
     );
+  }
 
-    // hydrate state
-    let storedState: State | null = null;
+  private async hydrateSettings() {
+    // exit if no bridge or we've alreadyloaded
+    // if you want the latest settings, you should dispose & re-init
+    if (!this.bridge || state.isLoaded) {
+      return null;
+    }
+
+    let settings: State["settings"] | null = null;
     try {
-      storedState = JSON.parse(await bridge.getLocalStorage(STATE_KEY));
+      settings = JSON.parse((await this.bridge?.getLocalStorage(EvenApp.SETTINGS_KEY)) || "{}");
     } catch (_) {}
 
     state.isLoaded = true;
-    if (storedState) {
-      Object.assign(state, storedState);
+    if (settings) {
+      Object.assign(state.settings, settings);
     }
 
-    // sync state changes to local storage
-    let timeout: number;
     this.unsubscribe.push(
-      subscribe(state, () => {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => {
-          bridge.setLocalStorage(STATE_KEY, JSON.stringify(state));
-        }, 100);
-      }),
+      subscribe(
+        state,
+        debounce(() => {
+          this.bridge?.setLocalStorage(EvenApp.SETTINGS_KEY, JSON.stringify(settings));
+        }, 100),
+      ),
     );
 
-    return null;
+    return settings;
   }
 
   dispose() {
@@ -131,19 +138,8 @@ export class EvenApp {
     }
 
     this.bridge = null;
-    this.initialized = false;
     this.unsubscribe = [];
   }
-}
-
-function broadcastOnError(method: any) {
-  return async function replacementMethod(this: EvenApp, ...args: any[]) {
-    const result = await method.call(this, ...args);
-    if (result instanceof Error) {
-      this.onError(result);
-    }
-    return result;
-  };
 }
 
 function exitIfLoading(method: any) {

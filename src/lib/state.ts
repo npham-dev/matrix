@@ -1,10 +1,13 @@
-import { proxy } from "valtio";
+import { proxy, ref } from "valtio";
+
+import { EvenApp } from "./even-app";
 
 export type State = {
   isLoaded: boolean;
   settings: {
     apiKey: string;
   };
+  evenApp: EvenApp;
 };
 
 export const state = proxy<State>({
@@ -12,6 +15,12 @@ export const state = proxy<State>({
   settings: {
     apiKey: "",
   },
+  evenApp: ref(new EvenApp()),
 });
 
-export async function hydrateState() {}
+export function hydrateStateMiddleware<T extends (...args: any) => any>(fn: T) {
+  return async function replacementMethod(...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
+    await state.evenApp.init();
+    return fn(...args);
+  };
+}
