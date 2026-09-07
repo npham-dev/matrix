@@ -1,15 +1,14 @@
 import { Button, Text, IconButton, StatusBanner, View } from "@koide-labs/ui";
 import { useMemo } from "react";
-import { Link, redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData, useParams } from "react-router";
 import { useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { MochiClient, type MochiDeck } from "../lib/mochi-client";
-import { state } from "../lib/state";
+import { initMiddleware, state } from "../lib/state";
 
 export function Cards() {
-  const { currentDeckId } = useSnapshot(state);
-
+  const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = useMemo(() => {
     // traverse tree to find current deck
     if (currentDeckId == MochiClient.DECK_ROOT_ID) {
@@ -46,9 +45,12 @@ export function Cards() {
                 icon="arrow-left-line"
                 alt="Go back"
                 size="sm"
-                onClick={() => {
-                  state.currentDeckId = MochiClient.DECK_ROOT_ID;
-                }}
+                render={
+                  <Link
+                    to={currentDeck?.["parent-id"] ? `/decks/${currentDeck["parent-id"]}` : "/"}
+                  />
+                }
+                nativeButton={false}
               />
               <Text className="flex-1">{currentDeck?.name || "Untitled Deck"}</Text>
             </>
@@ -74,9 +76,8 @@ export function Cards() {
               key={deck.id}
               className="justify-start text-left"
               leftIcon="book-line"
-              onClick={() => {
-                state.currentDeckId = deck.id;
-              }}
+              render={<Link to={`/decks/${deck.id}`} />}
+              nativeButton={false}
             >
               <Text className="flex-1">{deck.name}</Text>
             </Button>
@@ -87,7 +88,7 @@ export function Cards() {
   );
 }
 
-export async function loader() {
+export const loader = initMiddleware(async () => {
   const apiKey = "08696d7cd7dd64c686e1206a";
   if (!apiKey) {
     return redirect("/onboarding");
@@ -99,9 +100,7 @@ export async function loader() {
     state.localStorage.deck = await client.getAllDecks();
   }
 
-  console.log(state.localStorage.deck);
-
   return {
     cards: [],
   };
-}
+});

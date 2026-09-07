@@ -12,8 +12,6 @@ export type State = {
     };
     deck: MochiDeck;
   };
-
-  currentDeckId: string;
 };
 
 export const state = proxy<State>({
@@ -25,7 +23,6 @@ export const state = proxy<State>({
     },
     deck: MochiClient.createRootDeck(),
   },
-  currentDeckId: MochiClient.DECK_ROOT_ID,
 });
 
 export function initMiddleware<T extends (...args: any) => any>(fn: T) {
