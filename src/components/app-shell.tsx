@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 export function AppShell(
   props: React.PropsWithChildren<{
     actions?: React.ReactNode;
+    className?: string;
   }>,
 ) {
   const location = useLocation();
@@ -14,17 +15,27 @@ export function AppShell(
       <View render={<header />} className="flex-row justify-between">
         {isSettings ? (
           <>
-            <IconButton alt="Back Home" icon="arrow-left-line" render={<Link to="/" />} />
+            <IconButton
+              alt="Back Home"
+              icon="arrow-left-line"
+              render={<Link to="/" />}
+              nativeButton={false}
+            />
             <View className="flex-row gap-2">{props.actions}</View>
           </>
         ) : (
           <>
             <View className="flex-row gap-2">{props.actions}</View>
-            <IconButton alt="Settings" icon="settings-2-line" render={<Link to="/settings" />} />
+            <IconButton
+              alt="Settings"
+              icon="settings-2-line"
+              render={<Link to="/settings" />}
+              nativeButton={false}
+            />
           </>
         )}
       </View>
-      <View>{props.children}</View>
+      <View className={props.className}>{props.children}</View>
     </View>
   );
 }

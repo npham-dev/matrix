@@ -27,7 +27,7 @@ export function Onboarding() {
                 if (apiKey.length === 0) {
                   return;
                 }
-                state.settings.apiKey = apiKey;
+                state.localStorage.settings.apiKey = apiKey;
                 navigate("/");
               }}
             />

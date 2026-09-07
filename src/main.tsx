@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router";
 
 import { Connected } from "./components/connected.tsx";
-import { hydrateStateMiddleware } from "./lib/state.ts";
+import { initMiddleware } from "./lib/state.ts";
 import { Cards, loader as cardsLoader } from "./pages/cards.tsx";
 import { Onboarding } from "./pages/onboarding.tsx";
 import { Settings } from "./pages/settings.tsx";
@@ -15,17 +15,15 @@ const router = createHashRouter([
   {
     path: "/",
     Component: Cards,
-    loader: hydrateStateMiddleware(cardsLoader),
+    loader: initMiddleware(cardsLoader),
   },
   {
     path: "/onboarding",
     Component: Onboarding,
-    loader: hydrateStateMiddleware(() => {}),
   },
   {
     path: "/settings",
     Component: Settings,
-    loader: hydrateStateMiddleware(() => {}),
   },
 ]);
 

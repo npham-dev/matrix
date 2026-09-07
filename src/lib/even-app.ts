@@ -1,5 +1,6 @@
 import {
   CreateStartUpPageContainer,
+  MenuContainerProperty,
   OsEventTypeList,
   TextContainerProperty,
   TextContainerUpgrade,
@@ -15,7 +16,7 @@ export class EvenApp {
   private bridge: EvenAppBridge | null = null;
   private unsubscribe: Function[] = [];
 
-  static SETTINGS_KEY = "settings";
+  static LOCAL_STORAGE_KEY = "store";
 
   /**
    * Ensure that the Even bridge exists
@@ -49,16 +50,23 @@ export class EvenApp {
             isEventCapture: 1,
           }),
         ],
+        menuObject: {
+          menuItems: [
+            { itemName: "Due today", itemID: 1 },
+            { itemName: "Review", itemID: 2 },
+            { itemName: "Cram", itemID: 3 },
+          ],
+        } as unknown as MenuContainerProperty,
       }),
     );
 
-    if (result !== 0) {
-      this.bridge = null;
-      return new Error("Even app failed to initialize container.");
+    if (!(result === 0 || result === 1)) {
+      this.dispose();
+      return new Error("Failed to create startup page container.");
     }
 
     this.handleEvents();
-    this.hydrateSettings();
+    await this.hydrateSettings();
 
     return null;
   }
@@ -80,16 +88,11 @@ export class EvenApp {
           // force exit
           sysType === OsEventTypeList.SYSTEM_EXIT_EVENT ||
           sysType === OsEventTypeList.ABNORMAL_EXIT_EVENT ||
-          // we only listen for container id of 1 (for now)
-          event.textEvent?.containerID !== 1 ||
           // you must have a bridge to communicate
           !this.bridge
         ) {
           this.dispose();
-        } else if (
-          sysType === OsEventTypeList.CLICK_EVENT ||
-          textType === OsEventTypeList.CLICK_EVENT
-        ) {
+        } else if (textType === OsEventTypeList.CLICK_EVENT && event.textEvent?.containerID == 1) {
           this.bridge.textContainerUpgrade(
             new TextContainerUpgrade({
               containerID: 1,
@@ -109,26 +112,30 @@ export class EvenApp {
       return null;
     }
 
-    let settings: State["settings"] | null = null;
+    let storage: State["localStorage"] | null = null;
     try {
-      settings = JSON.parse((await this.bridge?.getLocalStorage(EvenApp.SETTINGS_KEY)) || "{}");
+      storage = JSON.parse((await this.bridge?.getLocalStorage(EvenApp.LOCAL_STORAGE_KEY)) || "{}");
     } catch (_) {}
 
     state.isLoaded = true;
-    if (settings) {
-      Object.assign(state.settings, settings);
+    if (storage) {
+      Object.assign(state.localStorage, storage);
     }
 
+    // sync changes through bridge
     this.unsubscribe.push(
       subscribe(
-        state,
+        state.localStorage,
         debounce(() => {
-          this.bridge?.setLocalStorage(EvenApp.SETTINGS_KEY, JSON.stringify(settings));
-        }, 100),
+          this.bridge?.setLocalStorage(
+            EvenApp.LOCAL_STORAGE_KEY,
+            JSON.stringify(state.localStorage),
+          );
+        }, 250),
       ),
     );
 
-    return settings;
+    return storage;
   }
 
   dispose() {
