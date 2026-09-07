@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [],
+  "sortImports": {
+    // config based on Evil Martians
+    // https://github.com/logux/oxc-configs/blob/main/fmt.js
+    "groups": [
+      "side_effect",
+      "side_effect_style",
+      "style",
+      ["builtin", "external", "unknown"],
+      ["internal", "parent", "sibling", "index"]
+    ],
+    "newlinesBetween": true,
+    "order": "asc"
+  },
+  "sortTailwindcss": {
+    "stylesheet": "./src/index.css",
+    "functions": ["clsx", "cn"],
+    "preserveWhitespace": true
+  },
+  "sortPackageJson": {
+    "sortScripts": true
+  }
+}
