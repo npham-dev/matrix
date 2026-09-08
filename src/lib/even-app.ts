@@ -46,7 +46,7 @@ export class EvenApp {
             paddingLength: 4,
             containerID: 1,
             containerName: "main",
-            content: "Hello from G2!\n\nTap to count: 0\nDouble-tap to exit",
+            content: "Welcome to Matrix.",
             isEventCapture: 1,
           }),
         ],
@@ -103,7 +103,7 @@ export class EvenApp {
             new TextContainerUpgrade({
               containerID: 1,
               containerName: "main",
-              content: `Hello from G2!\n\nTap to count: 1\nDouble-tap to exit`,
+              content: "continue",
             }),
           );
         }
@@ -145,6 +145,7 @@ export class EvenApp {
   }
 
   dispose() {
+    state.isLoaded = false;
     this.bridge?.shutDownPageContainer(1);
     for (const unsubscribe of this.unsubscribe) {
       unsubscribe();

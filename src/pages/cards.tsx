@@ -1,12 +1,21 @@
-import { Button, Text, IconButton, StatusBanner, View, Popover, Separator } from "@koide-labs/ui";
+import {
+  Button,
+  Text,
+  IconButton,
+  StatusBanner,
+  View,
+  Popover,
+  Separator,
+  Surface,
+} from "@koide-labs/ui";
 import { useMemo, useState } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
 
 import { AppShell } from "../components/app-shell";
+import { Markdown } from "../components/markdown";
 import { MochiClient } from "../lib/mochi-client";
-import { withEvenApp, state, findDeck } from "../lib/state";
+import { state, findDeck, withEvenApp } from "../lib/state";
 import { withDefaults } from "../lib/with-defaults";
-
 export function Cards() {
   const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = useMemo(() => findDeck(currentDeckId), [currentDeckId]);
@@ -73,7 +82,9 @@ export function Cards() {
           </View>
 
           {currentDeck.cards.map((card) => (
-            <View key={card.id}>{card.content}</View>
+            <Surface key={card.id} elevated className="rounded-default p-2">
+              <Markdown content={card.content} />
+            </Surface>
           ))}
         </View>
       )}

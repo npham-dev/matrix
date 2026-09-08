@@ -33,16 +33,20 @@ export class MochiClient {
   }
 
   async getCards(deckId: string) {
-    return this.getAll<MochiCard>((bookmark) =>
-      this.fetch(
-        "GET",
-        MochiClient.createPath("/cards", {
-          bookmark,
-          "deck-id": deckId,
-          limit: MochiClient.DOC_LIMIT,
-        }),
-      ),
-    );
+    const cards = (
+      await this.getAll<MochiCard>((bookmark) =>
+        this.fetch(
+          "GET",
+          MochiClient.createPath("/cards", {
+            bookmark,
+            "deck-id": deckId,
+            limit: MochiClient.DOC_LIMIT,
+          }),
+        ),
+      )
+    )?.filter((card) => card.content.trim().length > 0);
+
+    return cards || null;
   }
 
   async getDeck(deckId: string | null) {
@@ -125,6 +129,8 @@ export class MochiClient {
     if (!this.apiKey) {
       return null;
     }
+
+    console.log(this.getAuthorization(), path);
 
     return fetch(`${MochiClient.BASE_URL}${MochiClient.normalizePath(path)}`, {
       method,
