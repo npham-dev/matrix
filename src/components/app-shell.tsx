@@ -21,11 +21,11 @@ export function AppShell(
               render={<Link to="/" />}
               nativeButton={false}
             />
-            <View className="flex-row gap-2">{props.actions}</View>
+            <View className="flex-row items-center gap-2">{props.actions}</View>
           </>
         ) : (
           <>
-            <View className="flex-row gap-2">{props.actions}</View>
+            <View className="flex-row items-center gap-2">{props.actions}</View>
             <IconButton
               alt="Settings"
               icon="settings-2-line"

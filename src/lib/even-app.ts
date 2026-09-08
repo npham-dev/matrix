@@ -55,6 +55,7 @@ export class EvenApp {
             { itemName: "Due today", itemID: 1 },
             { itemName: "Review", itemID: 2 },
             { itemName: "Cram", itemID: 3 },
+            { itemName: "Stream", itemID: 4 },
           ],
         } as unknown as MenuContainerProperty,
       }),
@@ -114,7 +115,7 @@ export class EvenApp {
 
     let storage: State["localStorage"] | null = null;
     try {
-      storage = JSON.parse((await this.bridge?.getLocalStorage(EvenApp.LOCAL_STORAGE_KEY)) || "{}");
+      storage = JSON.parse((await this.bridge.getLocalStorage(EvenApp.LOCAL_STORAGE_KEY)) || "{}");
     } catch (_) {}
 
     state.isLoaded = true;

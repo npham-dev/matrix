@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router";
 
 import { Connected } from "./components/connected.tsx";
+import { withEvenApp } from "./lib/state.ts";
 import { Cards, loader as cardsLoader } from "./pages/cards.tsx";
 import { Onboarding } from "./pages/onboarding.tsx";
 import { Settings } from "./pages/settings.tsx";
@@ -24,6 +25,7 @@ const router = createHashRouter([
   {
     path: "/onboarding",
     Component: Onboarding,
+    loader: withEvenApp(() => {}),
   },
   {
     path: "/settings",
@@ -35,8 +37,8 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider value="light">
       <Toaster>
-        <View className="relative mx-auto min-h-screen w-full max-w-md p-2">
-          <View className="flex-1 overflow-x-hidden overflow-y-auto">
+        <View className="relative mx-auto min-h-screen w-full max-w-md gap-4 p-2">
+          <View className="flex-1 overflow-x-hidden">
             <View>
               <RouterProvider router={router} />
             </View>

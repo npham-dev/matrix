@@ -24,9 +24,8 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": false,
     "noFallthroughCasesInSwitch": true,
-    "experimentalDecorators": false
   },
   "include": [
-    "src"
+    "src",
   ]
 }
