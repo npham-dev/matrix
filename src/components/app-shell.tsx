@@ -1,5 +1,5 @@
 import { IconButton, View } from "@koide-labs/ui";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 export function AppShell(
   props: React.PropsWithChildren<{
@@ -7,6 +7,7 @@ export function AppShell(
     className?: string;
   }>,
 ) {
+  const navigate = useNavigate();
   const location = useLocation();
   const isSettings = location.pathname === "/settings";
 
@@ -18,8 +19,9 @@ export function AppShell(
             <IconButton
               alt="Back Home"
               icon="arrow-left-line"
-              render={<Link to="/" />}
-              nativeButton={false}
+              onClick={() => {
+                navigate(-1);
+              }}
             />
             <View className="flex-row items-center gap-2">{props.actions}</View>
           </>

@@ -7,18 +7,48 @@ import {
   Popover,
   Separator,
   Surface,
+  useToastManager,
 } from "@koide-labs/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
+import { useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
+import { useLoading } from "../hooks/use-loading";
 import { MochiClient } from "../lib/mochi-client";
-import { state, findDeck, withEvenApp } from "../lib/state";
+import { shuffle } from "../lib/shuffle";
+import { state, findDeck, withEvenApp, refreshDeck } from "../lib/state";
 import { withDefaults } from "../lib/with-defaults";
+
 export function Cards() {
   const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = useMemo(() => findDeck(currentDeckId), [currentDeckId]);
+
+  const snap = useSnapshot(state);
+  const canReview = snap.reviewing === null && (currentDeck?.cards.length || 0) > 0;
+
+  const toastManager = useToastManager();
+
+  useEffect(() => {
+    return () => {
+      state.reviewing = null;
+    };
+  }, []);
+
+  function startCramSession() {
+    if (!currentDeck) {
+      return;
+    }
+
+    state.reviewing = {
+      deckId: currentDeckId,
+      cards: shuffle(currentDeck.cards),
+      cardIdx: 0,
+    };
+  }
+
+  const refreshDeckInner = useLoading(useEffectEvent(() => refreshDeck(currentDeckId, true)));
 
   return (
     <AppShell actions={<DueTodayButton />} className="gap-2">
@@ -45,15 +75,31 @@ export function Cards() {
           )}
         </View>
         <View className="flex-row gap-2">
-          <Button leftIcon="inbox-2-line">Review</Button>
+          <Button leftIcon="inbox-2-line" disabled={!canReview}>
+            Review
+          </Button>
           <Popover
             trigger={<IconButton icon="more-2-line" alt="More options" />}
             className="gap-0 p-1"
           >
-            <PopoverItem leftIcon="flashlight-line">Cram</PopoverItem>
-            <PopoverItem leftIcon="play-line">Stream</PopoverItem>
+            <PopoverItem
+              leftIcon="flashlight-line"
+              disabled={!canReview}
+              onClick={startCramSession}
+            >
+              Cram
+            </PopoverItem>
+            <PopoverItem leftIcon="play-line" disabled={!canReview}>
+              Stream
+            </PopoverItem>
             <Separator className="my-1" />
-            <PopoverItem leftIcon="refresh-line">Refresh Deck</PopoverItem>
+            <PopoverItem
+              leftIcon="refresh-line"
+              loading={refreshDeckInner.loading}
+              onClick={refreshDeckInner.method}
+            >
+              Refresh Deck
+            </PopoverItem>
           </Popover>
         </View>
       </View>
@@ -143,25 +189,5 @@ export const loader = withEvenApp(async ({ params }: LoaderFunctionArgs) => {
     return redirect("/onboarding");
   }
 
-  // TODO attach a last fetched to every data object in state?
-
-  // no decks in root or 1 day has passed = refresh
-  const client = new MochiClient(apiKey);
-  const rootDeck = state.localStorage.deck.decks;
-  if (rootDeck.length === 0 || daysPassed(state.localStorage.lastFetched)) {
-    const allDecks = await client.getAllDecks();
-    if (allDecks) {
-      state.localStorage.lastFetched = Date.now();
-      state.localStorage.deck = allDecks;
-    }
-  }
-
-  // get cards associated with the deck
-  const deck = findDeck(params.deckId);
-  if (deck && deck.cards.length === 0) {
-    const deckCards = await client.getCards(deck.id);
-    if (deckCards) {
-      deck.cards = deckCards;
-    }
-  }
+  await refreshDeck(params.deckId || MochiClient.DECK_ROOT_ID);
 });

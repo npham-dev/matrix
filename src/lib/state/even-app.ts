@@ -7,16 +7,33 @@ import {
   waitForEvenAppBridge,
   type EvenAppBridge,
 } from "@evenrealities/even_hub_sdk";
+import mitt from "mitt";
 import { subscribe } from "valtio";
 
-import { debounce } from "./debounced";
-import { state, type State } from "./state";
+import { debounce } from "../debounced";
+import { state, type State } from "./index";
 
 export class EvenApp {
   private bridge: EvenAppBridge | null = null;
   private unsubscribe: Function[] = [];
 
+  // broadcast nicer events for react app to consume
+  // even bridge is ass
+  private emitter = mitt<{
+    click: {};
+    swipe: {
+      direction: "up" | "down";
+    };
+    menu: {
+      itemId: number;
+    };
+  }>();
+
   static LOCAL_STORAGE_KEY = "store";
+
+  getEmitter() {
+    return this.emitter;
+  }
 
   /**
    * Ensure that the Even bridge exists
@@ -72,6 +89,16 @@ export class EvenApp {
     return null;
   }
 
+  renderText(content: string) {
+    this.bridge?.textContainerUpgrade(
+      new TextContainerUpgrade({
+        containerID: 1,
+        containerName: "main",
+        content,
+      }),
+    );
+  }
+
   private handleEvents() {
     if (!this.bridge) {
       return;
@@ -84,10 +111,11 @@ export class EvenApp {
         const sysType = eventTypeOf(event.sysEvent);
         const textType = eventTypeOf(event.textEvent);
 
+        const isType = (type: OsEventTypeList) => sysType === type || textType === type;
+
         if (
           // double click to exit
-          sysType === OsEventTypeList.DOUBLE_CLICK_EVENT ||
-          textType === OsEventTypeList.DOUBLE_CLICK_EVENT ||
+          isType(OsEventTypeList.DOUBLE_CLICK_EVENT) ||
           // force exit
           sysType === OsEventTypeList.SYSTEM_EXIT_EVENT ||
           sysType === OsEventTypeList.ABNORMAL_EXIT_EVENT ||
@@ -95,17 +123,14 @@ export class EvenApp {
           !this.bridge
         ) {
           this.dispose();
-        } else if (
-          sysType === OsEventTypeList.CLICK_EVENT ||
-          textType === OsEventTypeList.CLICK_EVENT
-        ) {
-          this.bridge.textContainerUpgrade(
-            new TextContainerUpgrade({
-              containerID: 1,
-              containerName: "main",
-              content: "continue",
-            }),
-          );
+        } else if (isType(OsEventTypeList.CLICK_EVENT)) {
+          this.emitter.emit("click", {});
+        } else if (isType(OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
+          this.emitter.emit("swipe", { direction: "down" });
+        } else if (isType(OsEventTypeList.SCROLL_TOP_EVENT)) {
+          this.emitter.emit("swipe", { direction: "up" });
+        } else if (event.menuItemClickEvent && event.menuItemClickEvent.itemID) {
+          this.emitter.emit("menu", { itemId: event.menuItemClickEvent.itemID });
         }
       }),
     );

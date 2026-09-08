@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router";
 
 import { Connected } from "./components/connected.tsx";
-import { withEvenApp } from "./lib/state.ts";
+import { withEvenApp } from "./lib/state";
 import { Cards, loader as cardsLoader } from "./pages/cards.tsx";
 import { Onboarding } from "./pages/onboarding.tsx";
 import { Settings } from "./pages/settings.tsx";

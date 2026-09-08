@@ -49,14 +49,6 @@ export class MochiClient {
     return cards || null;
   }
 
-  async getDeck(deckId: string | null) {
-    type Doc = Pick<MochiDeck, "name" | "id" | "parent-id" | "sort">;
-    const docs = await this.getAll<Doc>((bookmark) =>
-      this.fetch("GET", MochiClient.createPath(`/decks/${deckId}`, { bookmark })),
-    );
-    return docs;
-  }
-
   async getAllDecks() {
     type Doc = Pick<MochiDeck, "name" | "id" | "parent-id" | "sort">;
 
