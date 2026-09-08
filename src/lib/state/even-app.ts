@@ -106,8 +106,6 @@ export class EvenApp {
 
     this.unsubscribe.push(
       this.bridge.onEvenHubEvent((event) => {
-        console.log(event);
-
         const sysType = eventTypeOf(event.sysEvent);
         const textType = eventTypeOf(event.textEvent);
 

@@ -18,12 +18,15 @@ import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
 import { MochiClient } from "../lib/mochi-client";
 import { shuffle } from "../lib/shuffle";
-import { state, findDeck, withEvenApp, refreshDeck } from "../lib/state";
+import { state, findDeck, withEvenApp, refreshAllDecks, refreshDeckCards } from "../lib/state";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {
   const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
-  const currentDeck = useMemo(() => findDeck(currentDeckId), [currentDeckId]);
+  const currentDeck = useMemo(
+    () => findDeck(state.localStorage.deck, currentDeckId),
+    [currentDeckId],
+  );
 
   const snap = useSnapshot(state);
   const canReview = snap.reviewing === null && (currentDeck?.cards.length || 0) > 0;
@@ -48,7 +51,12 @@ export function Cards() {
     };
   }
 
-  const refreshDeckInner = useLoading(useEffectEvent(() => refreshDeck(currentDeckId, true)));
+  const refreshDeckInner = useLoading(
+    useEffectEvent(async () => {
+      await refreshAllDecks(true);
+      await refreshDeckCards(currentDeckId, true);
+    }),
+  );
 
   return (
     <AppShell actions={<DueTodayButton />} className="gap-2">
@@ -113,19 +121,21 @@ export function Cards() {
         />
       ) : (
         <View className="gap-2">
-          <View className="grid grid-cols-2 gap-2">
-            {currentDeck.decks.map((deck) => (
-              <Button
-                key={deck.id}
-                className="justify-start text-left"
-                leftIcon="book-line"
-                render={<Link to={`/decks/${deck.id}`} />}
-                nativeButton={false}
-              >
-                <Text className="flex-1">{deck.name}</Text>
-              </Button>
-            ))}
-          </View>
+          {currentDeck.decks.length > 0 ? (
+            <View className="grid grid-cols-2 gap-2">
+              {currentDeck.decks.map((deck) => (
+                <Button
+                  key={deck.id}
+                  className="justify-start text-left"
+                  leftIcon="book-line"
+                  render={<Link to={`/decks/${deck.id}`} />}
+                  nativeButton={false}
+                >
+                  <Text className="flex-1">{deck.name}</Text>
+                </Button>
+              ))}
+            </View>
+          ) : null}
 
           {currentDeck.cards.map((card) => (
             <Surface key={card.id} elevated className="rounded-default p-2">
@@ -189,5 +199,7 @@ export const loader = withEvenApp(async ({ params }: LoaderFunctionArgs) => {
     return redirect("/onboarding");
   }
 
-  await refreshDeck(params.deckId || MochiClient.DECK_ROOT_ID);
+  const currentDeckId = params.deckId || MochiClient.DECK_ROOT_ID;
+  await refreshAllDecks();
+  await refreshDeckCards(currentDeckId);
 });

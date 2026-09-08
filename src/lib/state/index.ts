@@ -58,9 +58,23 @@ export function withEvenApp<T extends (...args: any) => any>(fn: T) {
   };
 }
 
+// return true from the callback to exit early
+export function traverseDeck(rootDeck: MochiDeck, cb: (deck: MochiDeck) => unknown) {
+  const stack: MochiDeck[] = [rootDeck];
+  while (stack.length > 0) {
+    const currentDeck = stack.pop()!;
+    const result = Boolean(cb(currentDeck));
+    if (result) {
+      return currentDeck;
+    }
+    stack.push(...currentDeck.decks);
+  }
+  return null;
+}
+
 export function findDeck(
-  deckId: string | undefined | null,
   rootDeck: MochiDeck = state.localStorage.deck,
+  deckId: string | undefined | null = MochiClient.DECK_ROOT_ID,
 ) {
   if (deckId == MochiClient.DECK_ROOT_ID) {
     return rootDeck;
@@ -68,20 +82,12 @@ export function findDeck(
     return null;
   }
 
-  // traverse tree to find current deck
-  const stack: MochiDeck[] = [rootDeck];
-  while (stack.length > 0) {
-    const currentDeck = stack.pop()!;
-    if (currentDeck.id === deckId) {
-      return currentDeck;
-    }
-    stack.push(...currentDeck.decks);
-  }
-
-  return null;
+  return traverseDeck(rootDeck, (deck) => {
+    return deck.id === deckId;
+  });
 }
 
-export async function refreshDeck(deckId: string, forceRefresh: boolean = false) {
+export async function refreshAllDecks(forceRefresh: boolean = false) {
   if (
     forceRefresh ||
     state.localStorage.deck.decks.length === 0 ||
@@ -94,18 +100,25 @@ export async function refreshDeck(deckId: string, forceRefresh: boolean = false)
     }
 
     state.localStorage.lastFetched = Date.now();
-    state.localStorage.deck = allDecks;
+    mergeDecks(state.localStorage.deck, allDecks);
+  }
+}
 
-    // root deck doesn't have any cards associated with it
-    if (deckId === MochiClient.DECK_ROOT_ID) {
-      return;
-    }
+export async function refreshDeckCards(deckId: string, forceRefresh = false) {
+  // root deck doesn't have any cards associated with it, so we can exit
+  if (deckId === MochiClient.DECK_ROOT_ID) {
+    return;
+  }
 
-    const deck = findDeck(deckId);
-    if (!deck) {
-      return;
-    }
+  const deck = findDeck(state.localStorage.deck, deckId);
+  if (!deck) {
+    return;
+  }
 
+  // TODO probably store lastFetched on the deck
+  // currently as a heurestic we just check how many cards there are
+  if (forceRefresh || deck.cards.length === 0) {
+    const client = new MochiClient(state.localStorage.apiKey);
     const deckCards = await client.getCards(deck.id);
     if (!deckCards) {
       return;
@@ -113,6 +126,28 @@ export async function refreshDeck(deckId: string, forceRefresh: boolean = false)
 
     deck.cards = deckCards;
   }
+}
+
+// newDeck is guaranteed to be the latest version of all decks, but it won't have cards
+// so, we take the cards from the old deck and shove them in
+function mergeDecks(baseDeck: MochiDeck, newDeck: MochiDeck) {
+  // flatten base deck into
+  // { "deck-id": MochiDeck }
+  //
+  // then we loop over new deck & update each key
+
+  const flattenedBase: Record<string, MochiDeck> = {};
+  traverseDeck(baseDeck, (deck) => {
+    flattenedBase[deck.id] = deck;
+  });
+
+  traverseDeck(newDeck, (deck) => {
+    if (!(deck.id in flattenedBase)) {
+      return;
+    }
+
+    deck.cards = flattenedBase[deck.id].cards;
+  });
 }
 
 /**

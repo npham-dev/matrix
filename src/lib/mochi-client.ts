@@ -122,8 +122,6 @@ export class MochiClient {
       return null;
     }
 
-    console.log(this.getAuthorization(), path);
-
     return fetch(`${MochiClient.BASE_URL}${MochiClient.normalizePath(path)}`, {
       method,
       headers: {

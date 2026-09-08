@@ -11,7 +11,8 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest"
   },
   "dependencies": {
     "@koide-labs/ui": "^0.1.8",
@@ -28,7 +29,8 @@
     "tailwindcss": "^4.3.3",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0",
-    "valtio": "^2.3.2"
+    "valtio": "^2.3.2",
+    "vitest": "^5.0.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
