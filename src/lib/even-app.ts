@@ -79,6 +79,8 @@ export class EvenApp {
 
     this.unsubscribe.push(
       this.bridge.onEvenHubEvent((event) => {
+        console.log(event);
+
         const sysType = eventTypeOf(event.sysEvent);
         const textType = eventTypeOf(event.textEvent);
 
@@ -93,7 +95,10 @@ export class EvenApp {
           !this.bridge
         ) {
           this.dispose();
-        } else if (textType === OsEventTypeList.CLICK_EVENT && event.textEvent?.containerID == 1) {
+        } else if (
+          sysType === OsEventTypeList.CLICK_EVENT ||
+          textType === OsEventTypeList.CLICK_EVENT
+        ) {
           this.bridge.textContainerUpgrade(
             new TextContainerUpgrade({
               containerID: 1,

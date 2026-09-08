@@ -1,18 +1,9 @@
-import {
-  Button,
-  Text,
-  IconButton,
-  StatusBanner,
-  View,
-  Icon,
-  Popover,
-  Separator,
-} from "@koide-labs/ui";
+import { Button, Text, IconButton, StatusBanner, View, Popover, Separator } from "@koide-labs/ui";
 import { useMemo, useState } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
 
 import { AppShell } from "../components/app-shell";
-import { MochiClient, type MochiDeck } from "../lib/mochi-client";
+import { MochiClient } from "../lib/mochi-client";
 import { withEvenApp, state, findDeck } from "../lib/state";
 import { withDefaults } from "../lib/with-defaults";
 

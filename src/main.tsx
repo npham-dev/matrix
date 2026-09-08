@@ -30,6 +30,7 @@ const router = createHashRouter([
   {
     path: "/settings",
     Component: Settings,
+    loader: withEvenApp(() => {}),
   },
 ]);
 
