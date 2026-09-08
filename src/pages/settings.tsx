@@ -1,10 +1,14 @@
-import { Heading, Text, Surface, View, Input, Checkbox, Switch } from "@koide-labs/ui";
+import { Heading, Text, Surface, View, Input, Switch, Icon, Separator } from "@koide-labs/ui";
+import type { IconName } from "@koide-labs/ui/components/icon";
+import { useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { cn } from "../lib/cn";
 import { state } from "../lib/state";
 
 export function Settings() {
+  const snap = useSnapshot(state);
+
   return (
     <AppShell className="gap-4">
       <Heading size="2xl">Settings</Heading>
@@ -17,21 +21,96 @@ export function Settings() {
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          defaultValue={state.localStorage.apiKey}
+          value={snap.localStorage.apiKey}
+          onValueChange={(value) => {
+            state.localStorage.apiKey = value;
+          }}
           label="API Key"
         />
       </Section>
-      <Section
-        title="Review Behavior"
-        description="Set confirmation prompts and toggle progress saving."
-      >
-        <Switch />
+      <Section title="Review Behavior" description="Confirmation prompts and progress saving.">
+        <SwitchInput
+          label="Confirm flashcard reviews"
+          checked={snap.localStorage.confirmReviews}
+          onCheckedChange={(checked) => {
+            state.localStorage.confirmReviews = checked;
+          }}
+        />
+        <SwitchInput
+          label="Sync progress to Mochi"
+          description={`Only "review" mode tracks progress.`}
+          checked={snap.localStorage.syncProgress}
+          onCheckedChange={(checked) => {
+            state.localStorage.syncProgress = checked;
+          }}
+        />
       </Section>
       <Section
         title="Motion & Interaction"
         description="Manage head gestures and quick-tap keybinds."
-      ></Section>
+      >
+        <SwitchInput
+          label="Enable nodding"
+          description="Nod to swipe. Gestures can drain battery life faster."
+
+          checked={snap.localStorage.enableNodding}
+          onCheckedChange={(checked) => {
+            state.localStorage.enableNodding = checked;
+          }}
+        />
+
+        <Separator />
+
+        <VisualKeybind icons={["arrow-up-line"]} description="Forgot flashcard" />
+        <VisualKeybind icons={["arrow-down-line"]} description="Remembered flashcard" />
+        <VisualKeybind icons={["circle-line"]} description="Next side / Confirm" />
+        <VisualKeybind icons={["circle-line", "circle-line"]} description="Exit" />
+      </Section>
     </AppShell>
+  );
+}
+
+// TODO enable changing keybinds
+
+const iconToAction: Record<string, string> = {
+  "arrow-up-line": "Swipe up",
+  "arrow-down-line": "Swipe down",
+  "circle-line": "Tap",
+  "circle-line,circle-line": "Double Tap",
+};
+
+function VisualKeybind(props: { icons: IconName[]; description: string }) {
+  const iconKey = props.icons.join(",");
+  return (
+    <View className="flex-row justify-between">
+      <View className="flex-row items-center gap-2">
+        <View className="flex-row gap-0.5">
+          {props.icons.map((name, i) => (
+            <Icon name={name} key={i} />
+          ))}
+        </View>
+        {iconKey in iconToAction ? <Text> {iconToAction[iconKey]} </Text> : null}
+      </View>
+      <Text>{props.description}</Text>
+    </View>
+  );
+}
+
+function SwitchInput({
+  label,
+  description,
+  ...props
+}: Switch.Props & { label: string; description?: string }) {
+  return (
+    <View render={<label />} className="flex-row items-center justify-between gap-2">
+      <View className="flex-1 overflow-hidden">
+        <Text>{label}</Text>
+        <Text color="dimmer" size="sm">
+          {description}
+        </Text>
+      </View>
+      <Switch {...props} />
+    </View>
   );
 }
 
@@ -42,9 +121,9 @@ function Section(
     <View render={<section />} className="gap-1">
       <View>
         <Heading size="xl">{props.title}</Heading>
-        <Text color="dimmer">{props.description}</Text>
+        <Text>{props.description}</Text>
       </View>
-      <Surface elevated className={cn("rounded-default p-2", props.className)}>
+      <Surface elevated className={cn("gap-2 rounded-default p-2", props.className)}>
         {props.children}
       </Surface>
     </View>

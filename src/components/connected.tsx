@@ -8,7 +8,7 @@ export function Connected() {
   const { isLoaded } = useSnapshot(state);
 
   return (
-    <View className="flex-row items-center justify-between border-t border-t-outline-dimmest pt-2">
+    <View className="flex-row items-center justify-between">
       {isLoaded ? (
         <Status color="positive" text="Connected to Even G2" />
       ) : (

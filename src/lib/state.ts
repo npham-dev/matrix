@@ -7,9 +7,15 @@ export type State = {
   isLoaded: boolean;
   evenApp: EvenApp;
   localStorage: {
+    // settings
     apiKey: string;
+    confirmReviews: boolean;
+    syncProgress: boolean;
+    enableNodding: boolean;
+
     lastFetched: number;
     deck: MochiDeck;
+
     dueToday: {
       lastFetched: number;
       cards: MochiCard[];
@@ -22,6 +28,10 @@ export const state = proxy<State>({
   evenApp: ref(new EvenApp()),
   localStorage: {
     apiKey: "",
+    confirmReviews: false,
+    syncProgress: true,
+    enableNodding: false,
+
     lastFetched: 0,
     deck: MochiClient.createRootDeck(),
     dueToday: {

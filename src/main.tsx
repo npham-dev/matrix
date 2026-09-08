@@ -37,7 +37,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider value="light">
       <Toaster>
-        <View className="relative mx-auto min-h-screen w-full max-w-md gap-4 p-2">
+        <View className="relative mx-auto min-h-screen w-full max-w-md gap-4 p-4">
           <View className="flex-1 overflow-x-hidden">
             <View>
               <RouterProvider router={router} />
