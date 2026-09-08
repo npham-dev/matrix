@@ -19,7 +19,7 @@ export class EvenApp {
 
   // broadcast nicer events for react app to consume
   // even bridge is ass
-  private emitter = mitt<{
+  readonly emitter = mitt<{
     click: {};
     swipe: {
       direction: "up" | "down";
@@ -30,10 +30,6 @@ export class EvenApp {
   }>();
 
   static LOCAL_STORAGE_KEY = "store";
-
-  getEmitter() {
-    return this.emitter;
-  }
 
   /**
    * Ensure that the Even bridge exists

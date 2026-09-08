@@ -11,14 +11,23 @@ import {
 } from "@koide-labs/ui";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
-import { useSnapshot } from "valtio";
+import { snapshot, useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
+import { MarkdownParser } from "../lib/markdown-parser";
+import { MarkdownRenderer } from "../lib/markdown-renderer";
 import { MochiClient } from "../lib/mochi-client";
 import { shuffle } from "../lib/shuffle";
-import { state, findDeck, withEvenApp, refreshAllDecks, refreshDeckCards } from "../lib/state";
+import {
+  state,
+  findDeck,
+  withEvenApp,
+  refreshAllDecks,
+  refreshDeckCards,
+  cardsWithProgress,
+} from "../lib/state";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {
@@ -28,27 +37,48 @@ export function Cards() {
     [currentDeckId],
   );
 
-  const snap = useSnapshot(state);
-  const canReview = snap.reviewing === null && (currentDeck?.cards.length || 0) > 0;
-
-  const toastManager = useToastManager();
+  const canReview = (currentDeck?.cards.length || 0) > 0;
 
   useEffect(() => {
+    const emitter = state.evenApp.emitter;
+    emitter.on("click", renderNextCard);
     return () => {
       state.reviewing = null;
+      emitter.off("click", renderNextCard);
     };
   }, []);
+
+  const renderNextCard = useEffectEvent(() => {
+    if (!state.reviewing) {
+      return;
+    }
+
+    if (state.reviewing.cards.length === 0) {
+      state.evenApp.renderText("You've finished reviewing this deck.");
+      return;
+    }
+
+    const currentCard = state.reviewing.cards[0];
+    console.log(snapshot(currentCard));
+    const side = currentCard.sides.shift();
+    if (!side) {
+      // the card had no sides, pop off cards & retry
+      state.reviewing.cards.shift();
+      renderNextCard();
+      return;
+    }
+
+    state.evenApp.renderText(side);
+  });
 
   function startCramSession() {
     if (!currentDeck) {
       return;
     }
 
-    state.reviewing = {
-      deckId: currentDeckId,
-      cards: shuffle(currentDeck.cards),
-      cardIdx: 0,
-    };
+    const cards = shuffle(cardsWithProgress(currentDeck.cards));
+    state.reviewing = { deckId: currentDeckId, cards };
+    renderNextCard();
   }
 
   const refreshDeckInner = useLoading(

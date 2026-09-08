@@ -1,7 +1,13 @@
 import { proxy, ref } from "valtio";
 
+import { MarkdownParser } from "../markdown-parser";
+import { MarkdownRenderer } from "../markdown-renderer";
 import { MochiClient, type MochiCard, type MochiDeck } from "../mochi-client";
 import { EvenApp } from "./even-app";
+
+type MochiCardWithProgress = MochiCard & {
+  sides: string[];
+};
 
 export type State = {
   isLoaded: boolean;
@@ -9,8 +15,7 @@ export type State = {
 
   reviewing: {
     deckId: string;
-    cards: MochiCard[];
-    cardIdx: number;
+    cards: MochiCardWithProgress[];
   } | null;
 
   localStorage: {
@@ -126,6 +131,17 @@ export async function refreshDeckCards(deckId: string, forceRefresh = false) {
 
     deck.cards = deckCards;
   }
+}
+
+export function cardsWithProgress(cards: MochiCard[]) {
+  return cards.map((card) => {
+    const contentNodes = new MarkdownParser().parse(card.content);
+    const renderer = new MarkdownRenderer();
+    return {
+      ...card,
+      sides: renderer.renderAll(contentNodes),
+    } satisfies MochiCardWithProgress;
+  });
 }
 
 // newDeck is guaranteed to be the latest version of all decks, but it won't have cards
