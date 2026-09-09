@@ -3,7 +3,7 @@ import { proxy, ref } from "valtio";
 import { MarkdownParser } from "../markdown-parser";
 import { MarkdownRenderer } from "../markdown-renderer";
 import { MochiClient, type MochiCard, type MochiDeck } from "../mochi-client";
-import { EvenApp } from "./even-app";
+import { EvenApp, EvenAppPage } from "./even-app";
 
 type MochiCardWithProgress = MochiCard & {
   sides: string[];
@@ -13,10 +13,19 @@ export type State = {
   isLoaded: boolean;
   evenApp: EvenApp;
 
-  reviewing: {
-    deckId: string;
-    cards: MochiCardWithProgress[];
-  } | null;
+  page:
+    | {
+        type: EvenAppPage.ALL_DECKS;
+        index: number;
+        currentDeck: MochiDeck;
+      }
+    | {
+        type: EvenAppPage.CRAM;
+        cards: MochiCardWithProgress[];
+      }
+    | {
+        type: EvenAppPage.HOME;
+      };
 
   localStorage: {
     // settings
@@ -38,13 +47,15 @@ export type State = {
 export const state = proxy<State>({
   isLoaded: false,
   evenApp: ref(new EvenApp()),
+  page: { type: EvenAppPage.HOME },
+  localStorage: createDefaultLocalStorage(),
+});
 
-  reviewing: null,
-
-  localStorage: {
+export function createDefaultLocalStorage(): State["localStorage"] {
+  return {
     apiKey: "",
     confirmReviews: false,
-    syncProgress: true,
+    syncProgress: false,
     enableNodding: false,
 
     lastFetched: 0,
@@ -53,8 +64,8 @@ export const state = proxy<State>({
       lastFetched: 0,
       cards: [],
     },
-  },
-});
+  };
+}
 
 export function withEvenApp<T extends (...args: any) => any>(fn: T) {
   return async function replacementMethod(...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
@@ -64,7 +75,10 @@ export function withEvenApp<T extends (...args: any) => any>(fn: T) {
 }
 
 // return true from the callback to exit early
-export function traverseDeck(rootDeck: MochiDeck, cb: (deck: MochiDeck) => unknown) {
+export function traverseDeck(
+  rootDeck: MochiDeck = state.localStorage.deck,
+  cb: (deck: MochiDeck) => unknown,
+) {
   const stack: MochiDeck[] = [rootDeck];
   while (stack.length > 0) {
     const currentDeck = stack.pop()!;
@@ -109,13 +123,13 @@ export async function refreshAllDecks(forceRefresh: boolean = false) {
   }
 }
 
-export async function refreshDeckCards(deckId: string, forceRefresh = false) {
+export async function refreshDeckCards(deckId: string | MochiDeck, forceRefresh = false) {
   // root deck doesn't have any cards associated with it, so we can exit
   if (deckId === MochiClient.DECK_ROOT_ID) {
     return;
   }
 
-  const deck = findDeck(state.localStorage.deck, deckId);
+  const deck = typeof deckId === "string" ? findDeck(state.localStorage.deck, deckId) : deckId;
   if (!deck) {
     return;
   }
@@ -164,6 +178,9 @@ function mergeDecks(baseDeck: MochiDeck, newDeck: MochiDeck) {
 
     deck.cards = flattenedBase[deck.id].cards;
   });
+
+  // basically replace base deck
+  Object.assign(baseDeck, newDeck);
 }
 
 /**

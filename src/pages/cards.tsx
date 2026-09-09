@@ -7,18 +7,15 @@ import {
   Popover,
   Separator,
   Surface,
-  useToastManager,
 } from "@koide-labs/ui";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
-import { snapshot, useSnapshot } from "valtio";
+import { snapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
-import { MarkdownParser } from "../lib/markdown-parser";
-import { MarkdownRenderer } from "../lib/markdown-renderer";
-import { MochiClient } from "../lib/mochi-client";
+import { MochiClient, type MochiDeck } from "../lib/mochi-client";
 import { shuffle } from "../lib/shuffle";
 import {
   state,
@@ -27,65 +24,100 @@ import {
   refreshAllDecks,
   refreshDeckCards,
   cardsWithProgress,
+  traverseDeck,
 } from "../lib/state";
+import { EvenAppPage } from "../lib/state/even-app";
+import { useEvenRouter } from "../lib/state/use-even-router";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {
   const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = useMemo(
-    () => findDeck(state.localStorage.deck, currentDeckId),
+    () => findDeck(undefined, currentDeckId) || state.localStorage.deck,
     [currentDeckId],
   );
 
   const canReview = (currentDeck?.cards.length || 0) > 0;
 
-  useEffect(() => {
-    const emitter = state.evenApp.emitter;
-    emitter.on("click", renderNextCard);
-    return () => {
-      state.reviewing = null;
-      emitter.off("click", renderNextCard);
-    };
-  }, []);
+  const evenRouter = useEvenRouter(
+    useMemo(
+      () => ({
+        [EvenAppPage.HOME]: {
+          init: () => ({}),
+          render: () => "Welcome to Matrix.\nOpen the menu to get started.",
+        },
+        [EvenAppPage.CRAM]: {
+          init() {
+            if (currentDeck.cards.length === 0) {
+              throw new Error("This deck doesn't contain any cards.");
+            }
 
-  const renderNextCard = useEffectEvent(() => {
-    if (!state.reviewing) {
-      return;
-    }
+            const cards = shuffle(cardsWithProgress(currentDeck.cards));
+            return {
+              deckId: currentDeck.id,
+              cards,
+            };
+          },
+          onclick({ state }) {
+            const currentCard = state.cards[0];
+            if (currentCard.sides.length > 1) {
+              currentCard.sides.shift();
+            } else {
+              state.cards.shift();
+            }
+          },
+          render({ state }) {
+            if (state.cards.length === 0) {
+              return "You're finished reviewing this deck.";
+            }
+            return state.cards[0].sides[0];
+          },
+        },
+        [EvenAppPage.ALL_DECKS]: {
+          init: () => ({
+            index: 0,
+            currentDeck: state.localStorage.deck,
+          }),
+          async onclick({ state }) {
+            if (state.currentDeck.decks.length === 0) {
+              return;
+            }
+            const nextDeck = state.currentDeck.decks[state.index];
+            await refreshDeckCards(nextDeck);
+            state.currentDeck = nextDeck;
+            state.index = 0;
+          },
+          onscroll({ state: localState, event }) {
+            const direction = event.direction === "down" ? 1 : -1;
+            if (localState.index === 0 && direction === -1) {
+              // if you're at the top, navigate to parent deck
+              localState.currentDeck =
+                traverseDeck(
+                  undefined,
+                  (deck) =>
+                    deck.decks.findIndex(
+                      (childDeck) => childDeck.id === localState.currentDeck.id,
+                    ) > -1,
+                ) || state.localStorage.deck;
+              localState.index = 0;
+              return;
+            }
 
-    if (state.reviewing.cards.length === 0) {
-      state.evenApp.renderText("You've finished reviewing this deck.");
-      return;
-    }
-
-    const currentCard = state.reviewing.cards[0];
-    console.log(snapshot(currentCard));
-    const side = currentCard.sides.shift();
-    if (!side) {
-      // the card had no sides, pop off cards & retry
-      state.reviewing.cards.shift();
-      renderNextCard();
-      return;
-    }
-
-    state.evenApp.renderText(side);
-  });
-
-  function startCramSession() {
-    if (!currentDeck) {
-      return;
-    }
-
-    const cards = shuffle(cardsWithProgress(currentDeck.cards));
-    state.reviewing = { deckId: currentDeckId, cards };
-    renderNextCard();
-  }
-
-  const refreshDeckInner = useLoading(
-    useEffectEvent(async () => {
-      await refreshAllDecks(true);
-      await refreshDeckCards(currentDeckId, true);
-    }),
+            localState.index = Math.min(
+              Math.max(localState.index + direction, 0),
+              localState.currentDeck.decks.length - 1,
+            );
+          },
+          render({ state }) {
+            const childDeckList = state.currentDeck.decks.map(
+              (deck, i) => "[" + (state.index === i ? "● " : "○ ") + deck.name + "]",
+            );
+            return `${state.currentDeck.name} (${state.currentDeck.cards.length} cards found)\n${childDeckList.join(" ")}`;
+          },
+        },
+      }),
+      [currentDeck],
+    ),
   );
 
   return (
@@ -113,7 +145,7 @@ export function Cards() {
           )}
         </View>
         <View className="flex-row gap-2">
-          <Button leftIcon="inbox-2-line" disabled={!canReview}>
+          <Button leftIcon="inbox-2-line" disabled>
             Review
           </Button>
           <Popover
@@ -123,21 +155,12 @@ export function Cards() {
             <PopoverItem
               leftIcon="flashlight-line"
               disabled={!canReview}
-              onClick={startCramSession}
+              onClick={() => evenRouter.navigate(EvenAppPage.CRAM)}
             >
               Cram
             </PopoverItem>
-            <PopoverItem leftIcon="play-line" disabled={!canReview}>
-              Stream
-            </PopoverItem>
             <Separator className="my-1" />
-            <PopoverItem
-              leftIcon="refresh-line"
-              loading={refreshDeckInner.loading}
-              onClick={refreshDeckInner.method}
-            >
-              Refresh Deck
-            </PopoverItem>
+            <RefreshDeckPopoverItem currentDeckId={currentDeckId} />
           </Popover>
         </View>
       </View>
@@ -183,30 +206,49 @@ const PopoverItem = withDefaults(Button, {
   className: "justify-start text-left px-2",
 });
 
-function DueTodayButton() {
-  const [loading, setLoading] = useState(false);
+function RefreshDeckPopoverItem(props: { currentDeckId: string }) {
+  const refreshDeckInner = useLoading(
+    useCallback(async () => {
+      // if you explicitly pressed a button to refresh, we should force refresh everything
+      await refreshAllDecks(true);
+      await refreshDeckCards(props.currentDeckId, true);
+    }, []),
+  );
 
-  async function refreshDueCards() {
-    setLoading(true);
-    const dueTodayCards = await new MochiClient(state.localStorage.apiKey).getDueCards();
-    if (dueTodayCards) {
-      state.localStorage.dueToday.lastFetched = Date.now();
-      state.localStorage.dueToday.cards = dueTodayCards;
-    }
-    setLoading(false);
-  }
+  return (
+    <PopoverItem
+      leftIcon="refresh-line"
+      loading={refreshDeckInner.loading}
+      onClick={refreshDeckInner.method}
+    >
+      Refresh Deck
+    </PopoverItem>
+  );
+}
+
+function DueTodayButton() {
+  const refreshDueCards = useLoading(
+    useCallback(async () => {
+      const dueTodayCards = await new MochiClient(state.localStorage.apiKey).getDueCards();
+      if (dueTodayCards) {
+        state.localStorage.dueToday.lastFetched = Date.now();
+        state.localStorage.dueToday.cards = dueTodayCards;
+      }
+    }, []),
+  );
 
   return (
     <Button
       interactive="primary_fill"
-      leftIcon={loading ? "spinner" : "calendar-check-line"}
-      loading={loading}
+      leftIcon="calendar-check-line"
+      loading={refreshDueCards.loading}
+      disabled
       onClick={() => {
         if (
           state.localStorage.dueToday.cards.length === 0 ||
           daysPassed(state.localStorage.dueToday.lastFetched)
         ) {
-          refreshDueCards();
+          refreshDueCards.method();
         }
       }}
     >

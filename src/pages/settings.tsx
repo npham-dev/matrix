@@ -1,10 +1,22 @@
-import { Heading, Text, Surface, View, Input, Switch, Icon, Separator } from "@koide-labs/ui";
+import {
+  Heading,
+  Text,
+  Surface,
+  View,
+  Input,
+  Switch,
+  Icon,
+  Separator,
+  Button,
+  AlertDialog,
+} from "@koide-labs/ui";
 import type { IconName } from "@koide-labs/ui/components/icon";
+import { useNavigate } from "react-router";
 import { useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { cn } from "../lib/cn";
-import { state } from "../lib/state";
+import { createDefaultLocalStorage, state } from "../lib/state";
 
 export function Settings() {
   const snap = useSnapshot(state);
@@ -66,7 +78,38 @@ export function Settings() {
         <VisualKeybind icons={["circle-line"]} description="Next side / Confirm" />
         <VisualKeybind icons={["circle-line", "circle-line"]} description="Exit" />
       </Section>
+      <Section title="Delete data" description="Reset everything">
+        <DeleteDataButton />
+      </Section>
     </AppShell>
+  );
+}
+
+function DeleteDataButton() {
+  const navigate = useNavigate();
+
+  return (
+    <AlertDialog
+      title="Reset all app data?"
+      description="This will permanently delete all your custom decks, flashcards, and settings. This action cannot be undone."
+      trigger={
+        <Button leftIcon="delete-bin-line" interactive="negative_fill">
+          Delete Data
+        </Button>
+      }
+      actions={[
+        {
+          children: "Cancel",
+        },
+        {
+          children: "Delete Data",
+          onClick: () => {
+            state.localStorage = createDefaultLocalStorage();
+            navigate("/onboarding");
+          },
+        },
+      ]}
+    ></AlertDialog>
   );
 }
 
@@ -121,7 +164,7 @@ function Section(
     <View render={<section />} className="gap-1">
       <View>
         <Heading size="xl">{props.title}</Heading>
-        <Text>{props.description}</Text>
+        <Text multiline>{props.description}</Text>
       </View>
       <Surface elevated className={cn("gap-2 rounded-default p-2", props.className)}>
         {props.children}

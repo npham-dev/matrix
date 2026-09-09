@@ -13,21 +13,47 @@ import { subscribe } from "valtio";
 import { debounce } from "../debounced";
 import { state, type State } from "./index";
 
+// TODO you should be able to navigate decks with lists and start reviews from there
+
+export enum EvenAppPage {
+  HOME = 1,
+  ALL_DECKS,
+  CRAM,
+}
+
+type PageState<PageIndex extends EvenAppPage> = Extract<State["page"], { type: PageIndex }>;
+
+type PageContext<PageIndex extends EvenAppPage, EventName extends keyof EvenAppEmitter> = {
+  state: PageState<PageIndex>;
+  event: EvenAppEmitter[EventName];
+};
+
+export type EvenPageRouter = Partial<{
+  [key in EvenAppPage]: {
+    init: () => Omit<PageState<key>, "type">;
+    render: (state: { state: PageState<key> }) => string;
+    onclick?: (context: PageContext<key, "click">) => void | Promise<void>;
+    onscroll?: (context: PageContext<key, "scroll">) => void | Promise<void>;
+  };
+}>;
+
+export type EvenAppEmitter = {
+  click: {};
+  scroll: {
+    direction: "up" | "down";
+  };
+  menu: {
+    itemId: number;
+  };
+};
+
 export class EvenApp {
   private bridge: EvenAppBridge | null = null;
   private unsubscribe: Function[] = [];
 
   // broadcast nicer events for react app to consume
   // even bridge is ass
-  readonly emitter = mitt<{
-    click: {};
-    swipe: {
-      direction: "up" | "down";
-    };
-    menu: {
-      itemId: number;
-    };
-  }>();
+  readonly emitter = mitt<EvenAppEmitter>();
 
   static LOCAL_STORAGE_KEY = "store";
 
@@ -55,20 +81,22 @@ export class EvenApp {
             width: 576,
             height: 288,
             borderWidth: 0,
-            borderColor: 5,
-            paddingLength: 4,
+            borderColor: 1,
+            paddingLength: 0,
             containerID: 1,
             containerName: "main",
             content: "Welcome to Matrix.",
             isEventCapture: 1,
           }),
         ],
+        // TOOD actually use a native list object?
         menuObject: {
           menuItems: [
-            { itemName: "Due today", itemID: 1 },
-            { itemName: "Review", itemID: 2 },
-            { itemName: "Cram", itemID: 3 },
-            { itemName: "Stream", itemID: 4 },
+            // { itemName: "Due today", itemID: 1 },
+            // { itemName: "Review", itemID: 2 },
+            { itemName: "Home", itemID: EvenAppPage.HOME },
+            { itemName: "All Decks", itemID: EvenAppPage.ALL_DECKS },
+            { itemName: "Cram", itemID: EvenAppPage.CRAM },
           ],
         } as unknown as MenuContainerProperty,
       }),
@@ -120,9 +148,9 @@ export class EvenApp {
         } else if (isType(OsEventTypeList.CLICK_EVENT)) {
           this.emitter.emit("click", {});
         } else if (isType(OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
-          this.emitter.emit("swipe", { direction: "down" });
+          this.emitter.emit("scroll", { direction: "down" });
         } else if (isType(OsEventTypeList.SCROLL_TOP_EVENT)) {
-          this.emitter.emit("swipe", { direction: "up" });
+          this.emitter.emit("scroll", { direction: "up" });
         } else if (event.menuItemClickEvent && event.menuItemClickEvent.itemID) {
           this.emitter.emit("menu", { itemId: event.menuItemClickEvent.itemID });
         }
