@@ -8,14 +8,13 @@ import {
   Separator,
   Surface,
 } from "@koide-labs/ui";
-import { useCallback, useEffect, useEffectEvent, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
-import { snapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
-import { MochiClient, type MochiDeck } from "../lib/mochi-client";
+import { MochiClient } from "../lib/mochi-client";
 import { shuffle } from "../lib/shuffle";
 import {
   state,
