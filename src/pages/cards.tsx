@@ -15,7 +15,6 @@ import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
 import { MochiClient } from "../lib/mochi-client";
-import { shuffle } from "../lib/shuffle";
 import {
   state,
   findDeck,
@@ -27,6 +26,7 @@ import {
 } from "../lib/state";
 import { EvenAppPage } from "../lib/state/even-app";
 import { useEvenRouter } from "../lib/state/use-even-router";
+import { shuffle } from "../lib/utils";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {

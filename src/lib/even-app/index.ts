@@ -5,14 +5,22 @@ import {
   OsEventTypeList,
   RebuildPageContainer,
   TextContainerProperty,
+  TextContainerUpgrade,
   waitForEvenAppBridge,
   type EvenAppBridge,
 } from "@evenrealities/even_hub_sdk";
 import mitt from "mitt";
 
-import type { Route } from "./route";
+import { clamp } from "../../lib/utils";
+import type { Route, CreateRouteInner } from "./route";
 
 const noop = () => {};
+
+export async function createEvenApp(args: { routes: Record<string, CreateRouteInner> }) {
+  const evenApp = new EvenApp();
+  await evenApp.init(args.routes);
+  return evenApp;
+}
 
 export class EvenApp {
   static readonly DISPLAY_WIDTH = 576;
@@ -21,7 +29,7 @@ export class EvenApp {
   static readonly EVENT_LAYER = "eventLayer";
   static readonly EVENT_LAYER_ID = 1;
 
-  routes: Record<string, Route>;
+  private routes: Record<string, Route> = {};
 
   private bridge!: EvenAppBridge;
   private unmountBridge = noop;
@@ -34,10 +42,14 @@ export class EvenApp {
     dispose: void;
   }>();
 
+  // TODO: navigating loader
+  // it should be possible to interrupt navigation as well if we navigate again - abort controller?
+
   private history: string[] = [];
-  private historyIndex: number;
-  private currentPath: string;
-  private currentRoute: Route;
+  private historyIndex: number = 0;
+  private currentPath: string = "";
+  private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
+  private currentRoutePageContainer: RebuildPageContainer | null = null;
 
   async navigateTo(href = "/") {
     // if it's not a valid route, we'll just ignore it
@@ -70,16 +82,10 @@ export class EvenApp {
     return this.navigateTo(this.history[this.historyIndex]);
   }
 
-  async init() {
+  async init(routes: Record<string, CreateRouteInner>) {
     this.bridge = await waitForEvenAppBridge();
 
-    await this.bridge.createStartUpPageContainer(
-      new CreateStartUpPageContainer({
-        containerTotalNum: 1,
-        textObject: [this.createEventLayer()],
-        menuObject: this.createMenuObject(),
-      }),
-    );
+    await this.bridge.createStartUpPageContainer(this.createStartupPageContainer());
 
     this.unmountBridge = this.bridge.onEvenHubEvent((event) => {
       const sysType = eventTypeOf(event.sysEvent);
@@ -90,35 +96,33 @@ export class EvenApp {
         this.emitter.emit("scrollBottom");
         return;
       }
-
       if (isType(OsEventTypeList.SCROLL_TOP_EVENT)) {
         this.emitter.emit("scrollTop");
         return;
       }
-
       if (isType(OsEventTypeList.CLICK_EVENT)) {
         this.emitter.emit("click");
         return;
       }
-
       if (isType(OsEventTypeList.DOUBLE_CLICK_EVENT)) {
         this.emitter.emit("doubleClick");
         return;
       }
 
-      const menuItem = event.menuItemClickEvent?.itemID;
-      if (menuItem) {
-      }
+      // const menuItem = event.menuItemClickEvent?.itemID;
+      // if (menuItem) {
+      // }
 
       if (event.menuItemClickEvent && typeof event.menuItemClickEvent.itemID === "number") {
-        const itemId = event.menuItemClickEvent.itemID;
-        // if (itemId <= this.router.length) {
-        //   this.navigateTo(itemId);
-        //   return;
-        // }
-        //
-        // const actionId = itemId - this.router.length - 1;
-        // this.actions[actionId].onClick();
+        const menu = this.currentRoute.menu;
+        const menuItem = menu[clamp(event.menuItemClickEvent.itemID - 1, 0, menu.length - 1)];
+
+        if ("href" in menuItem) {
+          this.navigateTo(menuItem.href);
+        } else if ("onClick" in menuItem) {
+          menuItem.onClick();
+        }
+
         return;
       }
 
@@ -130,9 +134,15 @@ export class EvenApp {
         this.dispose();
       }
     });
+
+    // initialize routes
+    this.routes = {};
+    for (const href in routes) {
+      this.routes[href] = routes[href](this);
+    }
   }
 
-  createEventLayer() {
+  private createEventLayer() {
     return new TextContainerProperty({
       xPosition: 0,
       yPosition: 0,
@@ -148,30 +158,50 @@ export class EvenApp {
     });
   }
 
-  private createMenuObject() {
-    // const pageMenuItems = this.router.map(
-    //   ({ route }, i) =>
-    //     new MenuItemProperty({
-    //       itemName: route,
-    //       itemID: i + 1,
-    //     }),
-    // );
-
-    return new MenuContainerProperty({
-      menuItems: [
-        //...pageMenuItems,
-        // ...this.actions.map(
-        //   ({ name }, i) =>
-        //     new MenuItemProperty({
-        //       itemName: name,
-        //       itemID: pageMenuItems.length + i + 1,
-        //     }),
-        // ),
-      ],
+  private createStartupPageContainer() {
+    return new CreateStartUpPageContainer({
+      containerTotalNum: 1,
+      textObject: [this.createEventLayer()],
+      menuObject: new MenuContainerProperty(),
     });
   }
 
+  private createMenuObject() {
+    return new MenuContainerProperty({
+      menuItems: this.currentRoute.menu.map(
+        (menuItem, i) =>
+          new MenuItemProperty({
+            itemName: menuItem.text,
+            // Menu ID cannot be 0
+            // https://hub.evenrealities.com/docs/build/contextual-menu
+            itemID: i + 1,
+          }),
+      ),
+    });
+  }
+
+  renderText(content: string) {
+    this.bridge?.textContainerUpgrade(
+      new TextContainerUpgrade({
+        containerID: 1,
+        containerName: "main",
+        content,
+      }),
+    );
+  }
+
+  rebuildMenu() {
+    // no content to rebuild
+    // TODO: verify that rebuilding even requires the old layout
+    if (!this.currentRoutePageContainer) {
+      return;
+    }
+
+    this.rebuildPageContainer(this.currentRoutePageContainer);
+  }
+
   rebuildPageContainer(pageContainer: RebuildPageContainer) {
+    this.currentRoutePageContainer = pageContainer;
     this.bridge.rebuildPageContainer(
       new RebuildPageContainer({
         ...pageContainer,
@@ -197,14 +227,3 @@ function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeLis
   if (!envelope) return null;
   return envelope.eventType ?? OsEventTypeList.CLICK_EVENT;
 }
-
-/*
- 
-const app = await createEvenApp({
-  routes: {
-    "/": homeRoute // created w/ createRoute 
-  },
-})
-
-app.dispose()
- */
