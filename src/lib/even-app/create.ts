@@ -47,7 +47,7 @@ export class EvenApp {
 
   private history: string[] = [];
   private historyIndex: number = 0;
-  private currentPath: string = "";
+  private location: string = "";
   private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
   private currentRoutePageContainer: RebuildPageContainer | null = null;
 
@@ -63,21 +63,62 @@ export class EvenApp {
   }
   */
 
+  private getComponents(path: string) {
+    return path
+      .split("/")
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0);
+  }
+
   async navigateTo(href = "/") {
-    // if it's not a valid route, we'll just ignore it
-    // TODO: error page for actual errors & 404
-    // TODO what about matching stuff like :id
-    if (!(href in this.routes) || href === this.currentPath) {
+    const url = new URL(href);
+
+    // if it's the same route, ignore it
+    if (href === this.location) {
       return;
     }
 
-    this.currentPath = href;
+    // let's try to find a matching route
+    const urlComponents = this.getComponents(url.href);
+
+    // yeah you probably could regex this but i don't know ts off the top of my head
+    // TODO: is regex better cause then we can reuse matching + extracting?
+
+    let foundRoute: string | null = null;
+    let routeParams = {};
+    routes: for (const routeKey in this.routes) {
+      const routeComponents = this.getComponents(routeKey);
+      // TODO: support wildcard routes
+      // right now since we only do explicit routes like :id, the component lengths have to match
+      if (urlComponents.length !== routeComponents.length) {
+        continue;
+      }
+
+      const params = {};
+      for (let i = 0; i < urlComponents.length; i++) {
+        if (routeComponents[i].startsWith(":")) {
+          const param = routeComponents[i].substring(1);
+          params[param] = urlComponents[i];
+        } else if (urlComponents[i] !== routeComponents[i]) {
+          continue routes;
+        }
+      }
+
+      foundRoute = routeKey;
+      routeParams = params;
+    }
+
+    // TODO: error page for actual errors & 404
+    // right now we just ignore it
+    if (!foundRoute) {
+      return;
+    }
+
+    this.location = href;
     await this.currentRoute.unmount();
 
     this.currentRoute = this.routes[href];
-    await this.currentRoute.mount({
-      params: {},
-    });
+    await this.currentRoute.mount({ params: routeParams });
 
     // add to history
     this.history = this.history.slice(0, this.historyIndex + 1);
