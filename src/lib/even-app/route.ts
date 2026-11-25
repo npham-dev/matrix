@@ -11,7 +11,7 @@ export type Route = {
         onClick: () => {};
       }
   >;
-  mount: (args: { params: Record<string, unknown> }) => void | Promise<void>;
+  mount: (args: { params: Record<string, unknown>; url: URL }) => void | Promise<void>;
   unmount: () => void | Promise<void>;
 };
 

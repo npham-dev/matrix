@@ -31,7 +31,7 @@ export class EvenApp {
 
   private routes: Record<string, Route> = {};
 
-  private bridge!: EvenAppBridge;
+  private bridge: EvenAppBridge | null = null;
   private unmountBridge = noop;
 
   readonly emitter = mitt<{
@@ -118,7 +118,10 @@ export class EvenApp {
     await this.currentRoute.unmount();
 
     this.currentRoute = this.routes[href];
-    await this.currentRoute.mount({ params: routeParams });
+    await this.currentRoute.mount({
+      params: routeParams,
+      url,
+    });
 
     // add to history
     this.history = this.history.slice(0, this.historyIndex + 1);
@@ -140,7 +143,6 @@ export class EvenApp {
 
   async init(routes: Record<string, CreateRouteInner>) {
     this.bridge = await waitForEvenAppBridge();
-
     await this.bridge.createStartUpPageContainer(this.createStartupPageContainer());
 
     this.unmountBridge = this.bridge.onEvenHubEvent((event) => {
@@ -273,8 +275,11 @@ export class EvenApp {
 
   async dispose() {
     this.bridge.shutDownPageContainer(1);
+    this.bridge = null;
     this.unmountBridge();
+
     this.emitter.all.clear();
+
     await this.currentRoute.unmount();
   }
 }
