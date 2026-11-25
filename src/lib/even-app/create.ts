@@ -1,0 +1,244 @@
+import {
+  CreateStartUpPageContainer,
+  MenuContainerProperty,
+  MenuItemProperty,
+  OsEventTypeList,
+  RebuildPageContainer,
+  TextContainerProperty,
+  TextContainerUpgrade,
+  waitForEvenAppBridge,
+  type EvenAppBridge,
+} from "@evenrealities/even_hub_sdk";
+import mitt from "mitt";
+
+import { clamp } from "../utils";
+import type { Route, CreateRouteInner } from "./route";
+
+const noop = () => {};
+
+export async function createEvenApp(args: { routes: Record<string, CreateRouteInner> }) {
+  const evenApp = new EvenApp();
+  await evenApp.init(args.routes);
+  return evenApp;
+}
+
+export class EvenApp {
+  static readonly DISPLAY_WIDTH = 576;
+  static readonly DISPLAY_HEIGHT = 288;
+
+  static readonly EVENT_LAYER = "eventLayer";
+  static readonly EVENT_LAYER_ID = 1;
+
+  private routes: Record<string, Route> = {};
+
+  private bridge!: EvenAppBridge;
+  private unmountBridge = noop;
+
+  readonly emitter = mitt<{
+    scrollBottom: void;
+    scrollTop: void;
+    click: void;
+    doubleClick: void;
+    dispose: void;
+  }>();
+
+  // TODO: navigating loader
+  // it should be possible to interrupt navigation as well if we navigate again - abort controller?
+
+  private history: string[] = [];
+  private historyIndex: number = 0;
+  private currentPath: string = "";
+  private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
+  private currentRoutePageContainer: RebuildPageContainer | null = null;
+
+  // better routing:
+  // hello/:id
+  // hello/
+  /*
+  {
+    "hello": {
+      "id": "route"
+      "_route": "home route"
+    }
+  }
+  */
+
+  async navigateTo(href = "/") {
+    // if it's not a valid route, we'll just ignore it
+    // TODO: error page for actual errors & 404
+    // TODO what about matching stuff like :id
+    if (!(href in this.routes) || href === this.currentPath) {
+      return;
+    }
+
+    this.currentPath = href;
+    await this.currentRoute.unmount();
+
+    this.currentRoute = this.routes[href];
+    await this.currentRoute.mount({
+      params: {},
+    });
+
+    // add to history
+    this.history = this.history.slice(0, this.historyIndex + 1);
+    this.history.push(href);
+    this.historyIndex = this.history.length - 1;
+
+    return this.currentRoute;
+  }
+
+  back(steps: number) {
+    this.historyIndex = Math.max(this.historyIndex - steps, 0);
+    return this.navigateTo(this.history[this.historyIndex]);
+  }
+
+  forward(steps: number) {
+    this.historyIndex = Math.min(this.historyIndex + steps, this.history.length - 1);
+    return this.navigateTo(this.history[this.historyIndex]);
+  }
+
+  async init(routes: Record<string, CreateRouteInner>) {
+    this.bridge = await waitForEvenAppBridge();
+
+    await this.bridge.createStartUpPageContainer(this.createStartupPageContainer());
+
+    this.unmountBridge = this.bridge.onEvenHubEvent((event) => {
+      const sysType = eventTypeOf(event.sysEvent);
+      const textType = eventTypeOf(event.textEvent);
+      const isType = (type: OsEventTypeList) => sysType === type || textType === type;
+
+      if (isType(OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
+        this.emitter.emit("scrollBottom");
+        return;
+      }
+      if (isType(OsEventTypeList.SCROLL_TOP_EVENT)) {
+        this.emitter.emit("scrollTop");
+        return;
+      }
+      if (isType(OsEventTypeList.CLICK_EVENT)) {
+        this.emitter.emit("click");
+        return;
+      }
+      if (isType(OsEventTypeList.DOUBLE_CLICK_EVENT)) {
+        this.emitter.emit("doubleClick");
+        return;
+      }
+
+      // const menuItem = event.menuItemClickEvent?.itemID;
+      // if (menuItem) {
+      // }
+
+      if (event.menuItemClickEvent && typeof event.menuItemClickEvent.itemID === "number") {
+        const menu = this.currentRoute.menu;
+        const menuItem = menu[clamp(event.menuItemClickEvent.itemID - 1, 0, menu.length - 1)];
+
+        if ("href" in menuItem) {
+          this.navigateTo(menuItem.href);
+        } else if ("onClick" in menuItem) {
+          menuItem.onClick();
+        }
+
+        return;
+      }
+
+      if (
+        sysType === OsEventTypeList.SYSTEM_EXIT_EVENT ||
+        sysType === OsEventTypeList.ABNORMAL_EXIT_EVENT
+      ) {
+        this.emitter.emit("dispose");
+        this.dispose();
+      }
+    });
+
+    // initialize routes
+    this.routes = {};
+    for (const href in routes) {
+      this.routes[href] = routes[href](this);
+    }
+  }
+
+  private createEventLayer() {
+    return new TextContainerProperty({
+      xPosition: 0,
+      yPosition: 0,
+      width: EvenApp.DISPLAY_WIDTH,
+      height: EvenApp.DISPLAY_HEIGHT,
+      borderWidth: 0,
+      borderColor: 0,
+      paddingLength: 0,
+      containerID: EvenApp.EVENT_LAYER_ID,
+      containerName: EvenApp.EVENT_LAYER,
+      content: " ",
+      isEventCapture: 1,
+    });
+  }
+
+  private createStartupPageContainer() {
+    return new CreateStartUpPageContainer({
+      containerTotalNum: 1,
+      textObject: [this.createEventLayer()],
+      menuObject: new MenuContainerProperty(),
+    });
+  }
+
+  private createMenuObject() {
+    return new MenuContainerProperty({
+      menuItems: this.currentRoute.menu.map(
+        (menuItem, i) =>
+          new MenuItemProperty({
+            itemName: menuItem.text,
+            // Menu ID cannot be 0
+            // https://hub.evenrealities.com/docs/build/contextual-menu
+            itemID: i + 1,
+          }),
+      ),
+    });
+  }
+
+  renderText(content: string) {
+    this.bridge?.textContainerUpgrade(
+      new TextContainerUpgrade({
+        containerID: 1,
+        containerName: "main",
+        content,
+      }),
+    );
+  }
+
+  rebuildMenu() {
+    // no content to rebuild
+    // TODO: verify that rebuilding even requires the old layout
+    if (!this.currentRoutePageContainer) {
+      return;
+    }
+
+    this.rebuildPageContainer(this.currentRoutePageContainer);
+  }
+
+  rebuildPageContainer(pageContainer: RebuildPageContainer) {
+    this.currentRoutePageContainer = pageContainer;
+    this.bridge.rebuildPageContainer(
+      new RebuildPageContainer({
+        ...pageContainer,
+        containerTotalNum:
+          (pageContainer.textObject?.length ?? 0) +
+          (pageContainer.listObject?.length ?? 0) +
+          (pageContainer.imageObject?.length ?? 0),
+        textObject: [this.createEventLayer(), ...(pageContainer.textObject || [])],
+        menuObject: this.createMenuObject(),
+      }),
+    );
+  }
+
+  async dispose() {
+    this.bridge.shutDownPageContainer(1);
+    this.unmountBridge();
+    this.emitter.all.clear();
+    await this.currentRoute.unmount();
+  }
+}
+
+function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeList | null {
+  if (!envelope) return null;
+  return envelope.eventType ?? OsEventTypeList.CLICK_EVENT;
+}

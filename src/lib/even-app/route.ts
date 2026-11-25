@@ -1,4 +1,4 @@
-import type { EvenApp } from ".";
+import type { EvenApp } from "./create";
 
 export type Route = {
   menu: Array<
@@ -11,7 +11,7 @@ export type Route = {
         onClick: () => {};
       }
   >;
-  mount: () => void | Promise<void>;
+  mount: (args: { params: Record<string, unknown> }) => void | Promise<void>;
   unmount: () => void | Promise<void>;
 };
 
@@ -23,18 +23,16 @@ export function createRoute(createRouteInner: (app: EvenApp) => Partial<Route>) 
     return {
       // TODO: proxy the menu to force refresh whenever we change it
       menu: route.menu,
-      async mount() {
-        await invoke(route.mount);
+      async mount(args) {
+        if (typeof route.mount === "function") {
+          await route.mount(args);
+        }
       },
       async unmount() {
-        await invoke(route.unmount);
+        if (typeof route.unmount === "function") {
+          await route.unmount();
+        }
       },
     } as Route;
   };
-}
-
-async function invoke(method: any) {
-  if (typeof method === "function") {
-    await method();
-  }
 }
