@@ -41,10 +41,6 @@ export function Cards() {
   // const evenRouter = useEvenRouter(
   //   useMemo(
   //     () => ({
-  //       [EvenAppPage.HOME]: {
-  //         init: () => ({}),
-  //         render: () => "Welcome to Matrix.\nOpen the menu to get started.",
-  //       },
   //       [EvenAppPage.CRAM]: {
   //         init() {
   //           if (currentDeck.cards.length === 0) {

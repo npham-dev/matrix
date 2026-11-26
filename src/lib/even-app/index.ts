@@ -24,8 +24,11 @@ export function withEvenApp<T extends (...args: any) => any>(fn: T) {
 
     const bridge = evenApp.getBridge();
     if (!bridge) {
+      store.isLoaded = false;
       throw new Error("Even App bridge failed to initialize");
     }
+
+    store.isLoaded = true;
 
     // synchronize local storage with even app bridge
     unsubscribers.forEach((unsubscribe) => unsubscribe());

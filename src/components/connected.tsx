@@ -2,10 +2,11 @@ import { View, Text, Button } from "@koide-labs/ui";
 import { useSnapshot } from "valtio";
 
 import { cn } from "../lib/cn";
-import { state } from "../lib/state";
+import { evenApp } from "../lib/even-app";
+import { store } from "../lib/store";
 
 export function Connected() {
-  const { isLoaded } = useSnapshot(state);
+  const { isLoaded } = useSnapshot(store);
 
   return (
     <View className="flex-row items-center justify-between">
@@ -18,7 +19,7 @@ export function Connected() {
             size="sm"
             leftIcon="refresh-line"
             onClick={() => {
-              state.evenApp.init();
+              evenApp.init();
             }}
           >
             Reload
