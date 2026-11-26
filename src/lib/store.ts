@@ -1,8 +1,8 @@
 import { proxy } from "valtio";
 
-import { MarkdownParser } from "../markdown-parser";
-import { MarkdownRenderer } from "../markdown-renderer";
-import { MochiClient, type MochiCard, type MochiDeck } from "../mochi-client";
+import { MarkdownParser } from "./markdown-parser";
+import { MarkdownRenderer } from "./markdown-renderer";
+import { MochiClient, type MochiCard, type MochiDeck } from "./mochi-client";
 
 type MochiCardWithProgress = MochiCard & {
   sides: string[];

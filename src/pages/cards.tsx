@@ -14,110 +14,110 @@ import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
+import { withEvenApp } from "../lib/even-app";
 import { MochiClient } from "../lib/mochi-client";
-import {
-  state,
-  findDeck,
-  withEvenApp,
-  refreshAllDecks,
-  refreshDeckCards,
-  cardsWithProgress,
-  traverseDeck,
-} from "../lib/state";
-import { EvenAppPage } from "../lib/state/even-app";
-import { useEvenRouter } from "../lib/state/use-even-router";
-import { shuffle } from "../lib/utils";
+import { findDeck, refreshAllDecks, refreshDeckCards, store } from "../lib/store";
+// import {
+//   state,
+//   findDeck,
+//   withEvenApp,
+//   refreshAllDecks,
+//   refreshDeckCards,
+//   cardsWithProgress,
+//   traverseDeck,
+// } from "../lib/state";
+// import { shuffle } from "../lib/utils";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {
   const currentDeckId = useParams().deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = useMemo(
-    () => findDeck(undefined, currentDeckId) || state.localStorage.deck,
+    () => findDeck(undefined, currentDeckId) || store.localStorage.deck,
     [currentDeckId],
   );
 
   const canReview = (currentDeck?.cards.length || 0) > 0;
 
-  const evenRouter = useEvenRouter(
-    useMemo(
-      () => ({
-        [EvenAppPage.HOME]: {
-          init: () => ({}),
-          render: () => "Welcome to Matrix.\nOpen the menu to get started.",
-        },
-        [EvenAppPage.CRAM]: {
-          init() {
-            if (currentDeck.cards.length === 0) {
-              throw new Error("This deck doesn't contain any cards.");
-            }
-
-            const cards = shuffle(cardsWithProgress(currentDeck.cards));
-            return {
-              deckId: currentDeck.id,
-              cards,
-            };
-          },
-          onclick({ state }) {
-            const currentCard = state.cards[0];
-            if (currentCard.sides.length > 1) {
-              currentCard.sides.shift();
-            } else {
-              state.cards.shift();
-            }
-          },
-          render({ state }) {
-            if (state.cards.length === 0) {
-              return "You're finished reviewing this deck.";
-            }
-            return state.cards[0].sides[0];
-          },
-        },
-        [EvenAppPage.ALL_DECKS]: {
-          init: () => ({
-            index: 0,
-            currentDeck: state.localStorage.deck,
-          }),
-          async onclick({ state }) {
-            if (state.currentDeck.decks.length === 0) {
-              return;
-            }
-            const nextDeck = state.currentDeck.decks[state.index];
-            await refreshDeckCards(nextDeck);
-            state.currentDeck = nextDeck;
-            state.index = 0;
-          },
-          onscroll({ state: localState, event }) {
-            const direction = event.direction === "down" ? 1 : -1;
-            if (localState.index === 0 && direction === -1) {
-              // if you're at the top, navigate to parent deck
-              localState.currentDeck =
-                traverseDeck(
-                  undefined,
-                  (deck) =>
-                    deck.decks.findIndex(
-                      (childDeck) => childDeck.id === localState.currentDeck.id,
-                    ) > -1,
-                ) || state.localStorage.deck;
-              localState.index = 0;
-              return;
-            }
-
-            localState.index = Math.min(
-              Math.max(localState.index + direction, 0),
-              localState.currentDeck.decks.length - 1,
-            );
-          },
-          render({ state }) {
-            const childDeckList = state.currentDeck.decks.map(
-              (deck, i) => "[" + (state.index === i ? "● " : "○ ") + deck.name + "]",
-            );
-            return `${state.currentDeck.name} (${state.currentDeck.cards.length} cards found)\n${childDeckList.join(" ")}`;
-          },
-        },
-      }),
-      [currentDeck],
-    ),
-  );
+  // const evenRouter = useEvenRouter(
+  //   useMemo(
+  //     () => ({
+  //       [EvenAppPage.HOME]: {
+  //         init: () => ({}),
+  //         render: () => "Welcome to Matrix.\nOpen the menu to get started.",
+  //       },
+  //       [EvenAppPage.CRAM]: {
+  //         init() {
+  //           if (currentDeck.cards.length === 0) {
+  //             throw new Error("This deck doesn't contain any cards.");
+  //           }
+  //
+  //           const cards = shuffle(cardsWithProgress(currentDeck.cards));
+  //           return {
+  //             deckId: currentDeck.id,
+  //             cards,
+  //           };
+  //         },
+  //         onclick({ state }) {
+  //           const currentCard = state.cards[0];
+  //           if (currentCard.sides.length > 1) {
+  //             currentCard.sides.shift();
+  //           } else {
+  //             state.cards.shift();
+  //           }
+  //         },
+  //         render({ state }) {
+  //           if (state.cards.length === 0) {
+  //             return "You're finished reviewing this deck.";
+  //           }
+  //           return state.cards[0].sides[0];
+  //         },
+  //       },
+  //       [EvenAppPage.ALL_DECKS]: {
+  //         init: () => ({
+  //           index: 0,
+  //           currentDeck: state.localStorage.deck,
+  //         }),
+  //         async onclick({ state }) {
+  //           if (state.currentDeck.decks.length === 0) {
+  //             return;
+  //           }
+  //           const nextDeck = state.currentDeck.decks[state.index];
+  //           await refreshDeckCards(nextDeck);
+  //           state.currentDeck = nextDeck;
+  //           state.index = 0;
+  //         },
+  //         onscroll({ state: localState, event }) {
+  //           const direction = event.direction === "down" ? 1 : -1;
+  //           if (localState.index === 0 && direction === -1) {
+  //             // if you're at the top, navigate to parent deck
+  //             localState.currentDeck =
+  //               traverseDeck(
+  //                 undefined,
+  //                 (deck) =>
+  //                   deck.decks.findIndex(
+  //                     (childDeck) => childDeck.id === localState.currentDeck.id,
+  //                   ) > -1,
+  //               ) || state.localStorage.deck;
+  //             localState.index = 0;
+  //             return;
+  //           }
+  //
+  //           localState.index = Math.min(
+  //             Math.max(localState.index + direction, 0),
+  //             localState.currentDeck.decks.length - 1,
+  //           );
+  //         },
+  //         render({ state }) {
+  //           const childDeckList = state.currentDeck.decks.map(
+  //             (deck, i) => "[" + (state.index === i ? "● " : "○ ") + deck.name + "]",
+  //           );
+  //           return `${state.currentDeck.name} (${state.currentDeck.cards.length} cards found)\n${childDeckList.join(" ")}`;
+  //         },
+  //       },
+  //     }),
+  //     [currentDeck],
+  //   ),
+  // );
 
   return (
     <AppShell actions={<DueTodayButton />} className="gap-2">
@@ -151,11 +151,7 @@ export function Cards() {
             trigger={<IconButton icon="more-2-line" alt="More options" />}
             className="gap-0 p-1"
           >
-            <PopoverItem
-              leftIcon="flashlight-line"
-              disabled={!canReview}
-              onClick={() => evenRouter.navigate(EvenAppPage.CRAM)}
-            >
+            <PopoverItem leftIcon="flashlight-line" disabled={!canReview} onClick={() => {}}>
               Cram
             </PopoverItem>
             <Separator className="my-1" />
@@ -228,10 +224,10 @@ function RefreshDeckPopoverItem(props: { currentDeckId: string }) {
 function DueTodayButton() {
   const refreshDueCards = useLoading(
     useCallback(async () => {
-      const dueTodayCards = await new MochiClient(state.localStorage.apiKey).getDueCards();
+      const dueTodayCards = await new MochiClient(store.localStorage.apiKey).getDueCards();
       if (dueTodayCards) {
-        state.localStorage.dueToday.lastFetched = Date.now();
-        state.localStorage.dueToday.cards = dueTodayCards;
+        store.localStorage.dueToday.lastFetched = Date.now();
+        store.localStorage.dueToday.cards = dueTodayCards;
       }
     }, []),
   );
@@ -244,8 +240,8 @@ function DueTodayButton() {
       disabled
       onClick={() => {
         if (
-          state.localStorage.dueToday.cards.length === 0 ||
-          daysPassed(state.localStorage.dueToday.lastFetched)
+          store.localStorage.dueToday.cards.length === 0 ||
+          daysPassed(store.localStorage.dueToday.lastFetched)
         ) {
           refreshDueCards.method();
         }
@@ -265,7 +261,7 @@ function daysPassed(lastFetched: number, daysDiffThreshold = 1) {
 }
 
 export const loader = withEvenApp(async ({ params }: LoaderFunctionArgs) => {
-  const apiKey = state.localStorage.apiKey;
+  const apiKey = store.localStorage.apiKey;
   if (!apiKey) {
     return redirect("/onboarding");
   }
