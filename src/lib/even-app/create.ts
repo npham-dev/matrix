@@ -29,6 +29,8 @@ export class EvenApp {
   static readonly EVENT_LAYER = "eventLayer";
   static readonly EVENT_LAYER_ID = 1;
 
+  static readonly PROTOCOL = "app://";
+
   private routes: Record<string, Route> = {};
 
   private bridge: EvenAppBridge | null = null;
@@ -51,18 +53,6 @@ export class EvenApp {
   private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
   private currentRoutePageContainer: RebuildPageContainer | null = null;
 
-  // better routing:
-  // hello/:id
-  // hello/
-  /*
-  {
-    "hello": {
-      "id": "route"
-      "_route": "home route"
-    }
-  }
-  */
-
   private getComponents(path: string) {
     return path
       .split("/")
@@ -70,20 +60,30 @@ export class EvenApp {
       .filter((c) => c.length > 0);
   }
 
-  async navigateTo(href = "/") {
-    const url = new URL(href);
+  private getPath(url: URL | string) {
+    const normalizedURL = typeof url === "string" ? new URL(url, EvenApp.PROTOCOL) : url;
+    return normalizedURL.href.substring(EvenApp.PROTOCOL.length);
+  }
 
-    // if it's the same route, ignore it
-    if (href === this.location) {
-      return;
-    }
+  private findRoute(href: string) {
+    const url = new URL(href, EvenApp.PROTOCOL);
 
     // let's try to find a matching route
-    const urlComponents = this.getComponents(url.href);
-
     // yeah you probably could regex this but i don't know ts off the top of my head
     // TODO: is regex better cause then we can reuse matching + extracting?
+    const path = this.getPath(url);
 
+    // do we have a direct match in the path?
+    // the path cannot have matchers like :id
+    if (!path.includes(":") && path in this.routes) {
+      return {
+        url,
+        route: this.routes[path],
+        routeParams: {},
+      };
+    }
+
+    const urlComponents = this.getComponents(path);
     let foundRoute: string | null = null;
     let routeParams = {};
     routes: for (const routeKey in this.routes) {
@@ -94,7 +94,7 @@ export class EvenApp {
         continue;
       }
 
-      const params = {};
+      const params: Record<string, string> = {};
       for (let i = 0; i < urlComponents.length; i++) {
         if (routeComponents[i].startsWith(":")) {
           const param = routeComponents[i].substring(1);
@@ -108,19 +108,35 @@ export class EvenApp {
       routeParams = params;
     }
 
-    // TODO: error page for actual errors & 404
-    // right now we just ignore it
     if (!foundRoute) {
-      return;
+      return null;
     }
 
-    this.location = href;
+    return {
+      url,
+      route: this.routes[foundRoute],
+      routeParams,
+    };
+  }
+
+  async navigateTo(href = "/") {
+    const result = this.findRoute(href);
+    if (!result) {
+      // TODO: error page for actual errors & 404
+      // right now we just ignore it
+      return this.currentRoute;
+    } else if (result.url.pathname === this.location) {
+      // if it's the same route, ignore it
+      return this.currentRoute;
+    }
+
     await this.currentRoute.unmount();
 
-    this.currentRoute = this.routes[href];
+    this.location = result.url.pathname;
+    this.currentRoute = result.route;
     await this.currentRoute.mount({
-      params: routeParams,
-      url,
+      params: result.routeParams,
+      url: result.url,
     });
 
     // add to history
@@ -196,7 +212,8 @@ export class EvenApp {
     // initialize routes
     this.routes = {};
     for (const href in routes) {
-      this.routes[href] = routes[href](this);
+      const path = this.getPath(href);
+      this.routes[path] = routes[path](this);
     }
   }
 
@@ -260,7 +277,7 @@ export class EvenApp {
 
   rebuildPageContainer(pageContainer: RebuildPageContainer) {
     this.currentRoutePageContainer = pageContainer;
-    this.bridge.rebuildPageContainer(
+    this.bridge?.rebuildPageContainer(
       new RebuildPageContainer({
         ...pageContainer,
         containerTotalNum:
@@ -273,8 +290,21 @@ export class EvenApp {
     );
   }
 
+  appendTextContainer() {
+    this.rebuildPageContainer(
+      new RebuildPageContainer({
+        textObject: [
+          new TextContainerProperty({
+            containerID: 1,
+            containerName: "main",
+          }),
+        ],
+      }),
+    );
+  }
+
   async dispose() {
-    this.bridge.shutDownPageContainer(1);
+    this.bridge?.shutDownPageContainer(1);
     this.bridge = null;
     this.unmountBridge();
 
