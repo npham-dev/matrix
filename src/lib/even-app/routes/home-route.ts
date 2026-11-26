@@ -10,6 +10,6 @@ export const homeRoute = createRoute((app) => ({
   menu: [],
   mount() {
     app.appendTextContainer();
-    app.renderText("loading");
+    app.renderText("Welcome!");
   },
 }));

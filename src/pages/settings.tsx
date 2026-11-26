@@ -16,10 +16,10 @@ import { useSnapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { cn } from "../lib/cn";
-import { createDefaultLocalStorage, state } from "../lib/state";
+import { createDefaultLocalStorage, store } from "../lib/store";
 
 export function Settings() {
-  const snap = useSnapshot(state);
+  const snap = useSnapshot(store);
 
   return (
     <AppShell className="gap-4">
@@ -35,7 +35,7 @@ export function Settings() {
           autoCorrect="off"
           value={snap.localStorage.apiKey}
           onValueChange={(value) => {
-            state.localStorage.apiKey = value;
+            store.localStorage.apiKey = value;
           }}
           label="API Key"
         />
@@ -45,7 +45,7 @@ export function Settings() {
           label="Confirm flashcard reviews"
           checked={snap.localStorage.confirmReviews}
           onCheckedChange={(checked) => {
-            state.localStorage.confirmReviews = checked;
+            store.localStorage.confirmReviews = checked;
           }}
         />
         <SwitchInput
@@ -53,7 +53,7 @@ export function Settings() {
           description={`Only "review" mode tracks progress.`}
           checked={snap.localStorage.syncProgress}
           onCheckedChange={(checked) => {
-            state.localStorage.syncProgress = checked;
+            store.localStorage.syncProgress = checked;
           }}
         />
       </Section>
@@ -67,7 +67,7 @@ export function Settings() {
 
           checked={snap.localStorage.enableNodding}
           onCheckedChange={(checked) => {
-            state.localStorage.enableNodding = checked;
+            store.localStorage.enableNodding = checked;
           }}
         />
 
@@ -104,7 +104,7 @@ function DeleteDataButton() {
         {
           children: "Delete Data",
           onClick: () => {
-            state.localStorage = createDefaultLocalStorage();
+            store.localStorage = createDefaultLocalStorage();
             navigate("/onboarding");
           },
         },

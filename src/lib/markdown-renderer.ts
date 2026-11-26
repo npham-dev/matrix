@@ -1,6 +1,9 @@
 import type { ASTNode } from "./markdown-parser";
 
 // flashcard text renderer
+// here we generate each side of the card and load it into an array
+//
+// TODO: a better way would probably be a progress index (less memory used)
 export class MarkdownRenderer {
   public renderAll(nodes: ASTNode[]): string[] {
     const results: string[] = [];
@@ -12,7 +15,7 @@ export class MarkdownRenderer {
       }
     });
 
-    // TODO we could do this all in one pass
+    // TODO: we could do this all in one pass
     // currently it's ass for performance
     for (let i = 0; i <= sides; i++) {
       results.push(this.render(nodes, i));

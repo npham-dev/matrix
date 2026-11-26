@@ -16,9 +16,13 @@ import type { Route, CreateRouteInner } from "./route";
 
 const noop = () => {};
 
-export async function createEvenApp(args: { routes: Record<string, CreateRouteInner> }) {
-  const evenApp = new EvenApp();
-  await evenApp.init(args.routes);
+export type EvenAppArgs = {
+  routes: Record<string, CreateRouteInner>;
+};
+
+export async function createEvenApp(args: EvenAppArgs) {
+  const evenApp = new EvenApp(args);
+  await evenApp.init();
   return evenApp;
 }
 
@@ -52,6 +56,16 @@ export class EvenApp {
   private location: string = "";
   private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
   private currentRoutePageContainer: RebuildPageContainer | null = null;
+
+  private args: EvenAppArgs;
+
+  constructor(args: EvenAppArgs) {
+    this.args = args;
+  }
+
+  getBridge() {
+    return this.bridge;
+  }
 
   private getComponents(path: string) {
     return path
@@ -157,9 +171,19 @@ export class EvenApp {
     return this.navigateTo(this.history[this.historyIndex]);
   }
 
-  async init(routes: Record<string, CreateRouteInner>) {
+  async init() {
+    if (this.bridge) {
+      return;
+    }
+
     this.bridge = await waitForEvenAppBridge();
-    await this.bridge.createStartUpPageContainer(this.createStartupPageContainer());
+    await this.bridge.createStartUpPageContainer(
+      new CreateStartUpPageContainer({
+        containerTotalNum: 1,
+        textObject: [this.createEventLayer()],
+        menuObject: new MenuContainerProperty(),
+      }),
+    );
 
     this.unmountBridge = this.bridge.onEvenHubEvent((event) => {
       const sysType = eventTypeOf(event.sysEvent);
@@ -211,9 +235,9 @@ export class EvenApp {
 
     // initialize routes
     this.routes = {};
-    for (const href in routes) {
+    for (const href in this.args.routes) {
       const path = this.getPath(href);
-      this.routes[path] = routes[path](this);
+      this.routes[path] = this.args.routes[path](this);
     }
   }
 
@@ -228,16 +252,8 @@ export class EvenApp {
       paddingLength: 0,
       containerID: EvenApp.EVENT_LAYER_ID,
       containerName: EvenApp.EVENT_LAYER,
-      content: " ",
+      content: "",
       isEventCapture: 1,
-    });
-  }
-
-  private createStartupPageContainer() {
-    return new CreateStartUpPageContainer({
-      containerTotalNum: 1,
-      textObject: [this.createEventLayer()],
-      menuObject: new MenuContainerProperty(),
     });
   }
 

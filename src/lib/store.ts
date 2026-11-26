@@ -1,32 +1,15 @@
-import { proxy, ref } from "valtio";
+import { proxy } from "valtio";
 
 import { MarkdownParser } from "../markdown-parser";
 import { MarkdownRenderer } from "../markdown-renderer";
 import { MochiClient, type MochiCard, type MochiDeck } from "../mochi-client";
-import { EvenApp, EvenAppPage } from "./even-app";
 
 type MochiCardWithProgress = MochiCard & {
   sides: string[];
 };
 
-export type State = {
+export type Store = {
   isLoaded: boolean;
-  evenApp: EvenApp;
-
-  page:
-    | {
-        type: EvenAppPage.ALL_DECKS;
-        index: number;
-        currentDeck: MochiDeck;
-      }
-    | {
-        type: EvenAppPage.CRAM;
-        cards: MochiCardWithProgress[];
-      }
-    | {
-        type: EvenAppPage.HOME;
-      };
-
   localStorage: {
     // settings
     apiKey: string;
@@ -44,14 +27,12 @@ export type State = {
   };
 };
 
-export const state = proxy<State>({
+export const store = proxy<Store>({
   isLoaded: false,
-  evenApp: ref(new EvenApp()),
-  page: { type: EvenAppPage.HOME },
   localStorage: createDefaultLocalStorage(),
 });
 
-export function createDefaultLocalStorage(): State["localStorage"] {
+export function createDefaultLocalStorage(): Store["localStorage"] {
   return {
     apiKey: "",
     confirmReviews: false,
@@ -67,16 +48,9 @@ export function createDefaultLocalStorage(): State["localStorage"] {
   };
 }
 
-export function withEvenApp<T extends (...args: any) => any>(fn: T) {
-  return async function replacementMethod(...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
-    await state.evenApp.init();
-    return fn(...args);
-  };
-}
-
 // return true from the callback to exit early
 export function traverseDeck(
-  rootDeck: MochiDeck = state.localStorage.deck,
+  rootDeck: MochiDeck = store.localStorage.deck,
   cb: (deck: MochiDeck) => unknown,
 ) {
   const stack: MochiDeck[] = [rootDeck];
@@ -92,7 +66,7 @@ export function traverseDeck(
 }
 
 export function findDeck(
-  rootDeck: MochiDeck = state.localStorage.deck,
+  rootDeck: MochiDeck = store.localStorage.deck,
   deckId: string | undefined | null = MochiClient.DECK_ROOT_ID,
 ) {
   if (deckId == MochiClient.DECK_ROOT_ID) {
@@ -109,17 +83,17 @@ export function findDeck(
 export async function refreshAllDecks(forceRefresh: boolean = false) {
   if (
     forceRefresh ||
-    state.localStorage.deck.decks.length === 0 ||
-    daysPassed(state.localStorage.lastFetched)
+    store.localStorage.deck.decks.length === 0 ||
+    daysPassed(store.localStorage.lastFetched)
   ) {
-    const client = new MochiClient(state.localStorage.apiKey);
+    const client = new MochiClient(store.localStorage.apiKey);
     const allDecks = await client.getAllDecks();
     if (!allDecks) {
       return;
     }
 
-    state.localStorage.lastFetched = Date.now();
-    mergeDecks(state.localStorage.deck, allDecks);
+    store.localStorage.lastFetched = Date.now();
+    mergeDecks(store.localStorage.deck, allDecks);
   }
 }
 
@@ -129,7 +103,7 @@ export async function refreshDeckCards(deckId: string | MochiDeck, forceRefresh 
     return;
   }
 
-  const deck = typeof deckId === "string" ? findDeck(state.localStorage.deck, deckId) : deckId;
+  const deck = typeof deckId === "string" ? findDeck(store.localStorage.deck, deckId) : deckId;
   if (!deck) {
     return;
   }
@@ -137,7 +111,7 @@ export async function refreshDeckCards(deckId: string | MochiDeck, forceRefresh 
   // TODO probably store lastFetched on the deck
   // currently as a heurestic we just check how many cards there are
   if (forceRefresh || deck.cards.length === 0) {
-    const client = new MochiClient(state.localStorage.apiKey);
+    const client = new MochiClient(store.localStorage.apiKey);
     const deckCards = await client.getCards(deck.id);
     if (!deckCards) {
       return;

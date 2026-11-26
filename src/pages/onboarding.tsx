@@ -1,7 +1,8 @@
 import { Text, Heading, View, Input, Button } from "@koide-labs/ui";
 import { useNavigate } from "react-router";
 
-import { state, withEvenApp } from "../lib/state";
+import { withEvenApp } from "../lib/even-app";
+import { store } from "../lib/store";
 
 export function Onboarding() {
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ export function Onboarding() {
                 if (apiKey.length === 0) {
                   return;
                 }
-                state.localStorage.apiKey = apiKey;
+                store.localStorage.apiKey = apiKey;
                 navigate("/");
               }}
             />
@@ -41,7 +42,7 @@ export function Onboarding() {
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            defaultValue={state.localStorage.apiKey}
+            defaultValue={store.localStorage.apiKey}
           />
           <Button interactive="primary_fill" rightIcon="arrow-right-line" type="submit">
             Continue

@@ -1,10 +1,54 @@
-import { createEvenApp } from "./create";
+import { subscribe } from "valtio";
+
+import { debounce } from "../debounced";
+import { store } from "../store";
+import { EvenApp } from "./create";
 import { deckRoute } from "./routes/deck-route";
 import { homeRoute } from "./routes/home-route";
 
-export const evenApp = createEvenApp({
+export const evenApp = new EvenApp({
   routes: {
     "/": homeRoute,
     "/deck/:id": deckRoute,
   },
 });
+
+const LOCAL_STORAGE_KEY = "localStorage" as const;
+const unsubscribers = new Set<Function>();
+
+// apply to all loaders
+// ensures bridge is active before even rendering any pages
+export function withEvenApp<T extends (...args: any) => any>(fn: T) {
+  return async function replacementMethod(...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
+    await evenApp.init();
+
+    const bridge = evenApp.getBridge();
+    if (!bridge) {
+      throw new Error("Even App bridge failed to initialize");
+    }
+
+    // synchronize local storage with even app bridge
+    unsubscribers.forEach((unsubscribe) => unsubscribe());
+    unsubscribers.clear();
+
+    const localStorage = await bridge.getLocalStorage(LOCAL_STORAGE_KEY);
+    try {
+      Object.assign(store.localStorage, JSON.parse(localStorage || "{}"));
+    } catch (error) {
+      console.error(error);
+    }
+
+    unsubscribers.add(
+      subscribe(
+        store.localStorage,
+        debounce(() => {
+          evenApp
+            .getBridge()
+            ?.setLocalStorage(LOCAL_STORAGE_KEY, JSON.stringify(store.localStorage));
+        }, 500),
+      ),
+    );
+
+    return fn(...args);
+  };
+}
