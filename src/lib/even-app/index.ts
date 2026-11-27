@@ -3,13 +3,14 @@ import { subscribe } from "valtio";
 import { debounce } from "../debounced";
 import { store } from "../store";
 import { EvenApp } from "./create";
-import { deckRoute } from "./routes/deck-route";
-import { homeRoute } from "./routes/home-route";
+import { cards } from "./routes/cards";
+import { onboarding } from "./routes/onboarding";
 
 export const evenApp = new EvenApp({
   routes: {
-    "/": homeRoute,
-    "/deck/:id": deckRoute,
+    "/": cards,
+    "/decks/:deckId": cards,
+    "/onboarding": onboarding,
   },
 });
 

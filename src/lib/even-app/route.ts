@@ -11,8 +11,10 @@ export type Route = {
         onClick: () => {};
       }
   >;
-  mount: (args: { params: Record<string, string>; url: URL }) => void | Promise<void>;
-  unmount: () => void | Promise<void>;
+  mount: (args: {
+    params: Record<string, string>;
+    url: URL;
+  }) => void | Promise<void> | (() => void);
 };
 
 export type CreateRouteInner = ReturnType<typeof createRoute>;
@@ -25,12 +27,7 @@ export function createRoute(createRouteInner: (app: EvenApp) => Partial<Route>) 
       menu: route.menu,
       async mount(args) {
         if (typeof route.mount === "function") {
-          await route.mount(args);
-        }
-      },
-      async unmount() {
-        if (typeof route.unmount === "function") {
-          await route.unmount();
+          return await route.mount(args);
         }
       },
     } as Route;

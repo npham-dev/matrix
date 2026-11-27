@@ -1,7 +1,7 @@
 import { Text, Heading, View, Input, Button } from "@koide-labs/ui";
 import { useNavigate } from "react-router";
 
-import { withEvenApp } from "../lib/even-app";
+import { evenApp, withEvenApp } from "../lib/even-app";
 import { store } from "../lib/store";
 
 export function Onboarding() {
@@ -13,8 +13,8 @@ export function Onboarding() {
         <View className="gap-0.5">
           <Heading size="2xl">Welcome to Matrix.</Heading>
           <Text multiline color="dimmer">
-            Review flashcards directly with your Even Realities G2 glasses. To continue, we need
-            your Mochi API key.
+            Matrix lets you review flashcards directly with your Even Realities G2 glasses. To
+            continue, we need your Mochi API key.
           </Text>
         </View>
 
@@ -53,4 +53,6 @@ export function Onboarding() {
   );
 }
 
-export const loader = withEvenApp(() => {});
+export const loader = withEvenApp(() => {
+  evenApp.navigateTo("/onboarding");
+});

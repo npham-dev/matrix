@@ -14,7 +14,7 @@ import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
 import { useLoading } from "../hooks/use-loading";
-import { withEvenApp } from "../lib/even-app";
+import { evenApp, withEvenApp } from "../lib/even-app";
 import { MochiClient } from "../lib/mochi-client";
 import { findDeck, refreshAllDecks, refreshDeckCards, store } from "../lib/store";
 // import {
@@ -265,4 +265,6 @@ export const loader = withEvenApp(async ({ params }: LoaderFunctionArgs) => {
   const currentDeckId = params.deckId || MochiClient.DECK_ROOT_ID;
   await refreshAllDecks();
   await refreshDeckCards(currentDeckId);
+
+  evenApp.navigateTo("/");
 });

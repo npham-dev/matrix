@@ -8,7 +8,7 @@ import { createHashRouter, RouterProvider } from "react-router";
 import { Connected } from "./components/connected.tsx";
 import { withEvenApp } from "./lib/even-app/index.ts";
 import { Cards, loader as cardsLoader } from "./pages/cards.tsx";
-import { Onboarding } from "./pages/onboarding.tsx";
+import { Onboarding, loader as onboardingLoader } from "./pages/onboarding.tsx";
 import { Settings } from "./pages/settings.tsx";
 
 const router = createHashRouter([
@@ -25,7 +25,7 @@ const router = createHashRouter([
   {
     path: "/onboarding",
     Component: Onboarding,
-    loader: withEvenApp(() => {}),
+    loader: onboardingLoader,
   },
   {
     path: "/settings",

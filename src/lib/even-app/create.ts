@@ -54,10 +54,10 @@ export class EvenApp {
   private history: string[] = [];
   private historyIndex: number = 0;
   private location: string = "";
-  private currentRoute: Route = { menu: [], mount: noop, unmount: noop };
-  private currentRoutePageContainer: RebuildPageContainer | null = null;
+  private currentRoute: Route = { menu: [], mount: noop };
+  private currentRouteUnmount = noop;
 
-  private args: EvenAppArgs;
+  private readonly args: EvenAppArgs;
 
   constructor(args: EvenAppArgs) {
     this.args = args;
@@ -135,6 +135,7 @@ export class EvenApp {
 
   async navigateTo(href = "/") {
     const result = this.findRoute(href);
+
     if (!result) {
       // TODO: error page for actual errors & 404
       // right now we just ignore it
@@ -144,14 +145,16 @@ export class EvenApp {
       return this.currentRoute;
     }
 
-    await this.currentRoute.unmount();
+    this.currentRouteUnmount();
 
     this.location = result.url.pathname;
     this.currentRoute = result.route;
-    await this.currentRoute.mount({
-      params: result.routeParams,
-      url: result.url,
-    });
+    this.rebuildPageContainer();
+    this.currentRouteUnmount =
+      (await this.currentRoute.mount({
+        params: result.routeParams,
+        url: result.url,
+      })) || noop;
 
     // add to history
     this.history = this.history.slice(0, this.historyIndex + 1);
@@ -161,12 +164,12 @@ export class EvenApp {
     return this.currentRoute;
   }
 
-  back(steps: number) {
+  back(steps: number = -1) {
     this.historyIndex = Math.max(this.historyIndex - steps, 0);
     return this.navigateTo(this.history[this.historyIndex]);
   }
 
-  forward(steps: number) {
+  forward(steps: number = 1) {
     this.historyIndex = Math.min(this.historyIndex + steps, this.history.length - 1);
     return this.navigateTo(this.history[this.historyIndex]);
   }
@@ -181,7 +184,9 @@ export class EvenApp {
       new CreateStartUpPageContainer({
         containerTotalNum: 1,
         textObject: [this.createEventLayer()],
-        menuObject: new MenuContainerProperty(),
+        menuObject: new MenuContainerProperty({
+          menuItems: [],
+        }),
       }),
     );
 
@@ -249,7 +254,7 @@ export class EvenApp {
       height: EvenApp.DISPLAY_HEIGHT,
       borderWidth: 0,
       borderColor: 0,
-      paddingLength: 0,
+      paddingLength: 30,
       containerID: EvenApp.EVENT_LAYER_ID,
       containerName: EvenApp.EVENT_LAYER,
       content: "",
@@ -271,28 +276,17 @@ export class EvenApp {
     });
   }
 
-  renderText(content: string) {
-    this.bridge?.textContainerUpgrade(
-      new TextContainerUpgrade({
-        containerID: 1,
-        containerName: "main",
-        content,
-      }),
-    );
-  }
+  // rebuildMenu() {
+  //   // no content to rebuild
+  //   // TODO: verify that rebuilding even requires the old layout
+  //   if (!this.currentRoutePageContainer) {
+  //     return;
+  //   }
+  //
+  //   this.rebuildPageContainer(this.currentRoutePageContainer);
+  // }
 
-  rebuildMenu() {
-    // no content to rebuild
-    // TODO: verify that rebuilding even requires the old layout
-    if (!this.currentRoutePageContainer) {
-      return;
-    }
-
-    this.rebuildPageContainer(this.currentRoutePageContainer);
-  }
-
-  rebuildPageContainer(pageContainer: RebuildPageContainer) {
-    this.currentRoutePageContainer = pageContainer;
+  rebuildPageContainer(pageContainer: RebuildPageContainer = new RebuildPageContainer()) {
     this.bridge?.rebuildPageContainer(
       new RebuildPageContainer({
         ...pageContainer,
@@ -306,15 +300,12 @@ export class EvenApp {
     );
   }
 
-  appendTextContainer() {
-    this.rebuildPageContainer(
-      new RebuildPageContainer({
-        textObject: [
-          new TextContainerProperty({
-            containerID: 1,
-            containerName: "main",
-          }),
-        ],
+  renderText(content: string) {
+    this.bridge?.textContainerUpgrade(
+      new TextContainerUpgrade({
+        containerID: EvenApp.EVENT_LAYER_ID,
+        containerName: EvenApp.EVENT_LAYER,
+        content,
       }),
     );
   }
@@ -324,9 +315,8 @@ export class EvenApp {
     this.bridge = null;
     this.unmountBridge();
 
+    this.currentRouteUnmount();
     this.emitter.all.clear();
-
-    await this.currentRoute.unmount();
   }
 }
 
