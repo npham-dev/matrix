@@ -1,3 +1,4 @@
+import type { MaybePromise } from "../types";
 import type { EvenApp } from "./create";
 
 export type Route = ReturnType<typeof defineRoute>;
@@ -7,7 +8,7 @@ export function defineRoute(
     app: EvenApp;
     params: Record<string, string>;
     url: URL;
-  }) => void | Promise<void> | (() => void),
+  }) => MaybePromise<void | (() => void)>,
 ) {
   return route;
 }

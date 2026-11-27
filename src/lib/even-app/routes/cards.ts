@@ -20,9 +20,15 @@ createRoute(({ params }) => {
 */
 
 // handles / and /decks/:id
-export const cards = defineRoute(({ app, params }) => {
+export const cards = defineRoute(async ({ app, params }) => {
   const currentDeckId = params.deckId || MochiClient.DECK_ROOT_ID;
   const currentDeck = findDeck(undefined, currentDeckId) || store.localStorage.deck;
+
+  // TODO: I copied this from the cards loader
+  // maybe we can add loaders like from Remix to this route interface?
+  await refreshAllDecks();
+  await refreshDeckCards(currentDeckId);
+
   let index = 0;
 
   function render() {
@@ -55,15 +61,10 @@ export const cards = defineRoute(({ app, params }) => {
   });
 
   app.emitter.on("click", async () => {
-    // TODO: I copied this from the cards loader
-    // maybe we can add loaders like from Remix to this route interface?
-    const deckId = currentDeck.decks[index].id;
-    await refreshAllDecks();
-    await refreshDeckCards(deckId);
-    app.navigateTo(`/decks/${deckId}`);
+    app.navigateTo(`/decks/${currentDeck.decks[index].id}`);
   });
 
-  app.setNavigation([
+  app.setup([
     {
       text: "Cram",
       href: "/",

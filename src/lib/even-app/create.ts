@@ -147,7 +147,6 @@ export class EvenApp {
     this.currentRouteUnmount();
 
     this.location = result.url.pathname;
-    this.rebuildPageContainer();
     this.currentRouteUnmount =
       (await result.route({
         app: this,
@@ -256,8 +255,11 @@ export class EvenApp {
 
   /**
    * Updates navigation (menu items) & forcefully re-renders app
+   *
+   * TODO: if you look in cards, we often call render right after -
+   * we might as well pass content here directly to cut latency even if upgrading is cheap
    */
-  setNavigation(navigation: EvenAppNavigation) {
+  setup(navigation: EvenAppNavigation) {
     this.navigation = navigation;
     this.rebuildPageContainer();
   }
