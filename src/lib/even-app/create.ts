@@ -12,19 +12,17 @@ import {
 import mitt from "mitt";
 
 import { clamp } from "../utils";
-import type { Route, CreateRouteInner } from "./route";
+import type { Route } from "./route";
 
 const noop = () => {};
 
-export type EvenAppArgs = {
-  routes: Record<string, CreateRouteInner>;
+type EvenAppArgs = {
+  routes: Record<string, Route>;
 };
 
-export async function createEvenApp(args: EvenAppArgs) {
-  const evenApp = new EvenApp(args);
-  await evenApp.init();
-  return evenApp;
-}
+type EvenAppNavigation = Array<
+  { text: string; onClick: () => void } | { text: string; href: string }
+>;
 
 export class EvenApp {
   static readonly DISPLAY_WIDTH = 576;
@@ -54,13 +52,14 @@ export class EvenApp {
   private history: string[] = [];
   private historyIndex: number = 0;
   private location: string = "";
-  private currentRoute: Route = { menu: [], mount: noop };
+  private navigation: EvenAppNavigation = [];
   private currentRouteUnmount = noop;
 
-  private readonly args: EvenAppArgs;
-
   constructor(args: EvenAppArgs) {
-    this.args = args;
+    // normalize route paths
+    for (const key in args.routes) {
+      this.routes[this.getPath(key)] = args.routes[key];
+    }
   }
 
   getBridge() {
@@ -139,19 +138,19 @@ export class EvenApp {
     if (!result) {
       // TODO: error page for actual errors & 404
       // right now we just ignore it
-      return this.currentRoute;
+      return;
     } else if (result.url.pathname === this.location) {
       // if it's the same route, ignore it
-      return this.currentRoute;
+      return;
     }
 
     this.currentRouteUnmount();
 
     this.location = result.url.pathname;
-    this.currentRoute = result.route;
     this.rebuildPageContainer();
     this.currentRouteUnmount =
-      (await this.currentRoute.mount({
+      (await result.route({
+        app: this,
         params: result.routeParams,
         url: result.url,
       })) || noop;
@@ -160,8 +159,6 @@ export class EvenApp {
     this.history = this.history.slice(0, this.historyIndex + 1);
     this.history.push(href);
     this.historyIndex = this.history.length - 1;
-
-    return this.currentRoute;
   }
 
   back(steps: number = -1) {
@@ -217,8 +214,10 @@ export class EvenApp {
       // }
 
       if (event.menuItemClickEvent && typeof event.menuItemClickEvent.itemID === "number") {
-        const menu = this.currentRoute.menu;
-        const menuItem = menu[clamp(event.menuItemClickEvent.itemID - 1, 0, menu.length - 1)];
+        const menuItem =
+          this.navigation[
+            clamp(event.menuItemClickEvent.itemID - 1, 0, this.navigation.length - 1)
+          ];
 
         if ("href" in menuItem) {
           this.navigateTo(menuItem.href);
@@ -237,13 +236,6 @@ export class EvenApp {
         this.dispose();
       }
     });
-
-    // initialize routes
-    this.routes = {};
-    for (const href in this.args.routes) {
-      const path = this.getPath(href);
-      this.routes[path] = this.args.routes[path](this);
-    }
   }
 
   private createEventLayer() {
@@ -262,9 +254,17 @@ export class EvenApp {
     });
   }
 
+  /**
+   * Updates navigation (menu items) & forcefully re-renders app
+   */
+  setNavigation(navigation: EvenAppNavigation) {
+    this.navigation = navigation;
+    this.rebuildPageContainer();
+  }
+
   private createMenuObject() {
     return new MenuContainerProperty({
-      menuItems: this.currentRoute.menu.map(
+      menuItems: this.navigation.map(
         (menuItem, i) =>
           new MenuItemProperty({
             itemName: menuItem.text,
@@ -275,16 +275,6 @@ export class EvenApp {
       ),
     });
   }
-
-  // rebuildMenu() {
-  //   // no content to rebuild
-  //   // TODO: verify that rebuilding even requires the old layout
-  //   if (!this.currentRoutePageContainer) {
-  //     return;
-  //   }
-  //
-  //   this.rebuildPageContainer(this.currentRoutePageContainer);
-  // }
 
   rebuildPageContainer(pageContainer: RebuildPageContainer = new RebuildPageContainer()) {
     this.bridge?.rebuildPageContainer(
@@ -300,7 +290,7 @@ export class EvenApp {
     );
   }
 
-  renderText(content: string) {
+  upgrade(content: string) {
     this.bridge?.textContainerUpgrade(
       new TextContainerUpgrade({
         containerID: EvenApp.EVENT_LAYER_ID,

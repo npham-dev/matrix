@@ -1,8 +1,5 @@
-import { createRoute } from "../route";
+import { defineRoute } from "../route";
 
-export const onboarding = createRoute((app) => ({
-  menu: [],
-  mount() {
-    app.renderText("Welcome to Matrix.\nTo continue, we need your Mochi API key.");
-  },
-}));
+export const onboarding = defineRoute(({ app }) => {
+  app.upgrade("Welcome to Matrix.\nTo continue, we need your Mochi API key.");
+});
