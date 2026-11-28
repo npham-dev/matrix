@@ -17,16 +17,6 @@ import { useLoading } from "../hooks/use-loading";
 import { evenApp, withEvenApp } from "../lib/even-app";
 import { MochiClient } from "../lib/mochi-client";
 import { findDeck, refreshAllDecks, refreshDeckCards, store } from "../lib/store";
-// import {
-//   state,
-//   findDeck,
-//   withEvenApp,
-//   refreshAllDecks,
-//   refreshDeckCards,
-//   cardsWithProgress,
-//   traverseDeck,
-// } from "../lib/state";
-// import { shuffle } from "../lib/utils";
 import { withDefaults } from "../lib/with-defaults";
 
 export function Cards() {

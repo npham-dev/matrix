@@ -15,7 +15,6 @@ export type Store = {
     apiKey: string;
     confirmReviews: boolean;
     syncProgress: boolean;
-    enableNodding: boolean;
 
     lastFetched: number;
     deck: MochiDeck;
@@ -37,7 +36,6 @@ export function createDefaultLocalStorage(): Store["localStorage"] {
     apiKey: "",
     confirmReviews: false,
     syncProgress: false,
-    enableNodding: false,
 
     lastFetched: 0,
     deck: MochiClient.createRootDeck(),

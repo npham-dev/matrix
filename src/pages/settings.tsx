@@ -57,28 +57,16 @@ export function Settings() {
           }}
         />
       </Section>
-      <Section
-        title="Motion & Interaction"
-        description="Manage head gestures and quick-tap keybinds."
-      >
-        <SwitchInput
-          label="Enable nodding"
-          description="Nod to swipe. Gestures can drain battery life faster."
-
-          checked={snap.localStorage.enableNodding}
-          onCheckedChange={(checked) => {
-            store.localStorage.enableNodding = checked;
-          }}
-        />
-
-        <Separator />
-
+      <Section title="Motion & Interaction" description="Manage gestures and keybinds.">
         <VisualKeybind icons={["arrow-up-line"]} description="Forgot flashcard" />
         <VisualKeybind icons={["arrow-down-line"]} description="Remembered flashcard" />
         <VisualKeybind icons={["circle-line"]} description="Next side / Confirm" />
-        <VisualKeybind icons={["circle-line", "circle-line"]} description="Exit" />
+        <VisualKeybind icons={["circle-line", "circle-line"]} description="Last side" />
       </Section>
-      <Section title="Delete data" description="Reset everything">
+      <Section
+        title="Delete data"
+        description="Reset everything, including settings and cached decks."
+      >
         <DeleteDataButton />
       </Section>
     </AppShell>
