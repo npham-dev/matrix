@@ -1,5 +1,8 @@
 import type { ASTNode } from "./markdown-parser";
 
+// TODO: translate code into monospace characters
+// https://github.com/nickustinov/even-g2-notes/blob/main/docs/display.md
+
 // flashcard text renderer
 // here we generate each side of the card and load it into an array
 //
@@ -71,7 +74,7 @@ export class MarkdownRenderer {
         case "cloze":
           const clozeChildren = this.render(node.children);
           if (currentSide < side) {
-            result.push(`{{${clozeChildren}}}`);
+            result.push(clozeChildren);
             currentSide += 1;
           } else {
             const previewLength = Math.max(Math.floor(clozeChildren.length / 2), 2);
@@ -87,7 +90,7 @@ export class MarkdownRenderer {
   private indent(text: string) {
     return text
       .split("\n")
-      .map((line) => `| ${line}`)
+      .map((line) => `[ ${line}`)
       .join("\n");
   }
 

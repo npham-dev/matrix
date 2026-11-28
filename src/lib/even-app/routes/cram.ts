@@ -1,7 +1,7 @@
 import { proxy, subscribe } from "valtio";
 
 import { cardsWithProgress } from "../../store";
-import { shuffle } from "../../utils";
+import { progressBar, shuffle } from "../../utils";
 import { defineRoute } from "../route";
 import { getCurrentDeck } from "./cards";
 
@@ -11,6 +11,8 @@ export const cram = defineRoute(async ({ app, params }) => {
 
   const state = proxy({
     cards: shuffle(cardsWithProgress(currentDeck.cards)),
+    cardIdx: 0,
+    sideIdx: 0,
   });
 
   app.setup([
@@ -23,7 +25,11 @@ export const cram = defineRoute(async ({ app, params }) => {
     {
       text: "Restart",
       onClick() {
-        state.cards = shuffle(cardsWithProgress(currentDeck.cards));
+        Object.assign(state.cards, {
+          cards: shuffle(cardsWithProgress(currentDeck.cards)),
+          cardIdx: 0,
+          sideIdx: 0,
+        });
       },
     },
   ]);
@@ -32,22 +38,38 @@ export const cram = defineRoute(async ({ app, params }) => {
     if (currentDeck.cards.length === 0) {
       // the deck itself is empty
       return "This deck doesn't contain any cards.";
-    } else if (state.cards.length === 0) {
+    } else if (state.cardIdx >= state.cards.length) {
       // no more cards to review
       return "You're finished reviewing this deck.";
     }
-    return state.cards[0].sides[0];
+
+    // TODO: go beyond text interfaces and actually add cool interface elements
+    // for now we make a lil progress bar but it could be better
+
+    return `${progressBar(state.cardIdx / state.cards.length, 25)}\n${state.cards[state.cardIdx].sides[state.sideIdx]}`;
   }
 
   app.upgrade(render());
   const unsubscribe = subscribe(state, () => app.upgrade(render()));
 
   app.emitter.on("click", () => {
-    const currentCard = state.cards[0];
-    if (currentCard.sides.length > 1) {
-      currentCard.sides.shift();
+    if (state.cardIdx >= state.cards.length) {
+      return;
+    }
+
+    if (state.sideIdx < state.cards[state.cardIdx].sides.length - 1) {
+      state.sideIdx++;
     } else {
-      state.cards.shift();
+      state.cardIdx++;
+      state.sideIdx = 0;
+    }
+  });
+
+  app.emitter.on("doubleClick", () => {
+    state.sideIdx--;
+    if (state.sideIdx <= 0) {
+      state.sideIdx = 0;
+      state.cardIdx = Math.max(state.cardIdx - 1, 0);
     }
   });
 

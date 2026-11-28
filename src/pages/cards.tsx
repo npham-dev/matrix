@@ -70,7 +70,13 @@ export function Cards() {
             trigger={<IconButton icon="more-2-line" alt="More options" />}
             className="gap-0 p-1"
           >
-            <PopoverItem leftIcon="flashlight-line" disabled={!canReview} onClick={() => {}}>
+            <PopoverItem
+              leftIcon="flashlight-line"
+              disabled={!canReview}
+              onClick={() => {
+                evenApp.navigateTo(`/cram/${currentDeckId}`);
+              }}
+            >
               Cram
             </PopoverItem>
             <Separator className="my-1" />

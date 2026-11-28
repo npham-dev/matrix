@@ -16,3 +16,16 @@ export function shuffle<T>(array: T[]): T[] {
 export function clamp(n: number, min: number, max: number) {
   return Math.min(Math.max(n, min), max);
 }
+
+/**
+ * Create an ASCII art progress bar
+ * @param progress Progress from [0, 1]
+ * @param width Number of characters to use
+ */
+export function progressBar(progress: number, width: number): string {
+  let result = new Array(width).fill("▒");
+  for (let i = 0; i < width * progress; i++) {
+    result[i] = "█";
+  }
+  return result.join("");
+}

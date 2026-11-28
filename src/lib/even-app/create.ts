@@ -245,7 +245,7 @@ export class EvenApp {
       height: EvenApp.DISPLAY_HEIGHT,
       borderWidth: 0,
       borderColor: 0,
-      paddingLength: 30,
+      paddingLength: 32,
       containerID: EvenApp.EVENT_LAYER_ID,
       containerName: EvenApp.EVENT_LAYER,
       content: "",
