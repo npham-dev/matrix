@@ -68,8 +68,8 @@ export const cram = defineRoute(async ({ app, params }) => {
   app.emitter.on("doubleClick", () => {
     state.sideIdx--;
     if (state.sideIdx <= 0) {
-      state.sideIdx = 0;
       state.cardIdx = Math.max(state.cardIdx - 1, 0);
+      state.sideIdx = state.cards[state.cardIdx].sides.length - 1;
     }
   });
 
