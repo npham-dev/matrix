@@ -44,7 +44,7 @@ export class MarkdownRenderer {
 
         case "code_block":
           const lastIdx = result.length - 1;
-          if (lastIdx < result.length) {
+          if (lastIdx >= 0) {
             result[lastIdx] = result[lastIdx].trimEnd();
           }
           result.push("\n" + this.indent(node.value));

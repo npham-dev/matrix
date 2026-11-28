@@ -21,7 +21,7 @@ type EvenAppArgs = {
 };
 
 type EvenAppNavigation = Array<
-  { text: string; onClick: () => void } | { text: string; href: string }
+  { text: string; onClick: () => void } | { text: string; href: string | (() => string) }
 >;
 
 export class EvenApp {
@@ -219,7 +219,7 @@ export class EvenApp {
           ];
 
         if ("href" in menuItem) {
-          this.navigateTo(menuItem.href);
+          this.navigateTo(typeof menuItem.href === "function" ? menuItem.href() : menuItem.href);
         } else if ("onClick" in menuItem) {
           menuItem.onClick();
         }
