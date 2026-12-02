@@ -46,6 +46,7 @@ export function Settings() {
           onCheckedChange={(checked) => {
             store.localStorage.confirmReviews = checked;
           }}
+          disabled
         />
         <SwitchInput
           label="Sync progress to Mochi"
@@ -54,11 +55,12 @@ export function Settings() {
           onCheckedChange={(checked) => {
             store.localStorage.syncProgress = checked;
           }}
+          disabled
         />
       </Section>
       <Section title="Motion & Interaction" description="Manage gestures and keybinds.">
-        <VisualKeybind icons={["arrow-up-line"]} description="Forgot flashcard" />
-        <VisualKeybind icons={["arrow-down-line"]} description="Remembered flashcard" />
+        <VisualKeybind icons={["arrow-up-line"]} description="Forgot flashcard" disabled />
+        <VisualKeybind icons={["arrow-down-line"]} description="Remembered flashcard" disabled />
         <VisualKeybind icons={["circle-line"]} description="Next side / Confirm" />
         <VisualKeybind icons={["circle-line", "circle-line"]} description="Last side" />
       </Section>
@@ -109,10 +111,12 @@ const iconToAction: Record<string, string> = {
   "circle-line,circle-line": "Double Tap",
 };
 
-function VisualKeybind(props: { icons: IconName[]; description: string }) {
+function VisualKeybind(props: { icons: IconName[]; description: string; disabled?: boolean }) {
   const iconKey = props.icons.join(",");
   return (
-    <View className="flex-row justify-between">
+    <View
+      className={cn("flex-row justify-between", props.disabled && "cursor-not-allowed opacity-50")}
+    >
       <View className="flex-row items-center gap-2">
         <View className="flex-row gap-0.5">
           {props.icons.map((name, i) => (
@@ -133,7 +137,9 @@ function SwitchInput({
 }: Switch.Props & { label: string; description?: string }) {
   return (
     <View render={<label />} className="flex-row items-center justify-between gap-2">
-      <View className="flex-1 overflow-hidden">
+      <View
+        className={cn("flex-1 overflow-hidden", props.disabled && "cursor-not-allowed opacity-50")}
+      >
         <Text>{label}</Text>
         <Text color="dimmer" size="sm">
           {description}

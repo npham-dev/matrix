@@ -10,6 +10,7 @@ import {
 } from "@koide-labs/ui";
 import { useCallback, useMemo } from "react";
 import { Link, redirect, useParams, type LoaderFunctionArgs } from "react-router";
+import { snapshot } from "valtio";
 
 import { AppShell } from "../components/app-shell";
 import { Markdown } from "../components/markdown";
@@ -53,23 +54,19 @@ export function Cards() {
           )}
         </View>
         <View className="flex-row gap-2">
-          <Button leftIcon="inbox-2-line" disabled>
-            Review
+          <Button
+            leftIcon="flashlight-line"
+            onClick={() => {
+              evenApp.navigateTo(`/cram/${currentDeckId}`);
+            }}
+            disabled={!canReview}
+          >
+            Cram
           </Button>
           <Popover
             trigger={<IconButton icon="more-2-line" alt="More options" />}
             className="gap-0 p-1"
           >
-            <PopoverItem
-              leftIcon="flashlight-line"
-              disabled={!canReview}
-              onClick={() => {
-                evenApp.navigateTo(`/cram/${currentDeckId}`);
-              }}
-            >
-              Cram
-            </PopoverItem>
-            <Separator className="my-1" />
             <RefreshDeckPopoverItem currentDeckId={currentDeckId} />
           </Popover>
         </View>
@@ -139,10 +136,15 @@ function RefreshDeckPopoverItem(props: { currentDeckId: string }) {
 function DueTodayButton() {
   const refreshDueCards = useLoading(
     useCallback(async () => {
-      const dueTodayCards = await new MochiClient(store.localStorage.apiKey).getDueCards();
-      if (dueTodayCards) {
-        store.localStorage.dueToday.lastFetched = Date.now();
-        store.localStorage.dueToday.cards = dueTodayCards;
+      if (
+        store.localStorage.dueToday.cards.length === 0 ||
+        daysPassed(store.localStorage.dueToday.lastFetched)
+      ) {
+        const dueTodayCards = await new MochiClient(store.localStorage.apiKey).getDueCards();
+        if (dueTodayCards) {
+          store.localStorage.dueToday.lastFetched = Date.now();
+          store.localStorage.dueToday.cards = dueTodayCards;
+        }
       }
     }, []),
   );
@@ -152,14 +154,12 @@ function DueTodayButton() {
       interactive="primary_fill"
       leftIcon="calendar-check-line"
       loading={refreshDueCards.loading}
-      disabled
-      onClick={() => {
-        if (
-          store.localStorage.dueToday.cards.length === 0 ||
-          daysPassed(store.localStorage.dueToday.lastFetched)
-        ) {
-          refreshDueCards.method();
-        }
+      onClick={async () => {
+        await refreshDueCards.method();
+        // TODO: due today
+        // .then(() => {
+        //   console.log(snapshot(store.localStorage.dueToday));
+        // });
       }}
     >
       Due today

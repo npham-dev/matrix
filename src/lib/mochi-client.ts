@@ -26,7 +26,7 @@ export class MochiClient {
     };
   }
 
-  // TODO exponential backoff decorator if result is null
+  // TODO: exponential backoff decorator if result is null
 
   async getDueCards() {
     return this.fetch<MochiCard[]>("GET", "/due");

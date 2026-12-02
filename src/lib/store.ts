@@ -106,7 +106,7 @@ export async function refreshDeckCards(deckId: string | MochiDeck, forceRefresh 
     return;
   }
 
-  // TODO probably store lastFetched on the deck
+  // TODO: probably store lastFetched on the deck
   // currently as a heurestic we just check how many cards there are
   if (forceRefresh || deck.cards.length === 0) {
     const client = new MochiClient(store.localStorage.apiKey);
